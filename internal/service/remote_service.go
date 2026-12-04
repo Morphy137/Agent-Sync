@@ -434,16 +434,8 @@ func (s *Service) DiscardRepoFile(relPath string) error {
 		}
 	}
 	runner := gitops.NewRunner(s.cfg.RootPath)
-	_, inHead, err := runner.ShowFile(headRev, relPath)
-	if err != nil {
+	if _, err := runner.DiscardPath(relPath); err != nil {
 		return err
-	}
-	if inHead {
-		if _, err := runner.DiscardPath(relPath); err != nil {
-			return err
-		}
-	} else if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
-		return apperr.Wrap(apperr.WriteFailed, err)
 	}
 	s.emitStatusLocked()
 	return nil
