@@ -90,11 +90,17 @@ Destinations can also be **blocked** (collision), **unmapped** (location not set
 
 ### Global Sync button
 
-1. Revalidate the plan (fetch remote, fingerprint check).
-2. Commit pending local edits inside managed paths (repo-origin rule sources and `agentsync.rules.json`).
+1. Fetch the remote without the service lock (a per-repository lock, taken before the service lock,
+   keeps other fetches and syncs of that repository out), then take the service lock and revalidate
+   the plan (root and fingerprint check).
+2. Commit pending local edits inside managed paths (repo-origin rule sources, `agentsync.rules.json` and
+   every `.gitignore`). Only those paths are committed; whatever else you staged stays staged.
    Edits elsewhere in the repository are reported as "outside managed paths" and never committed; if
    the remote also changed one of them, Sync stops with `git_dirty_worktree` until you clean it.
-3. Pull (fast-forward, or rebase when there are local commits), then push (one retry if the remote moved).
+3. Bring in the fetched commits (fast-forward, or rebase when there are local commits), then push (one
+   retry if the remote moved). The rebase runs in a temporary worktree and its result is checked out
+   afterwards, so uncommitted files are never stashed: they stay as they are, or the pull stops with
+   `git_dirty_worktree` before changing anything when they overlap (untracked and ignored files included).
 4. **Apply rules** with the freshly pulled content; rule captures (destination edits flowing back
    into repo sources) are committed and pushed.
 

@@ -4,6 +4,7 @@
   import type { orchestrator } from "../wailsjs/go/models";
   import { api, parseError } from "./lib/api";
   import { appState } from "./lib/stores/appState.svelte";
+  import { summarizeSyncResult } from "./lib/stores/syncResult";
   import { t } from "./lib/i18n";
   import TitleBar from "./lib/components/TitleBar.svelte";
   import StatusBar from "./lib/components/StatusBar.svelte";
@@ -11,6 +12,7 @@
   import SyncPreviewModal from "./lib/components/SyncPreviewModal.svelte";
   import SettingsDrawer from "./lib/components/SettingsDrawer.svelte";
   import TutorialModal from "./lib/components/TutorialModal.svelte";
+  import AgentSetupModal from "./lib/components/AgentSetupModal.svelte";
   import { updateState } from "./lib/stores/updates.svelte";
   import NotificationCenter, {
     type AppNotification,
@@ -24,6 +26,7 @@
   import FilesView from "./lib/views/FilesView.svelte";
   import SubscriptionsView from "./lib/views/SubscriptionsView.svelte";
   import LocationsView from "./lib/views/LocationsView.svelte";
+  import { showLoadWarning } from "./lib/loadWarnings";
   import RuleEditorModal from "./lib/components/rules/RuleEditorModal.svelte";
   import ConnectRemoteModal from "./lib/components/remote/ConnectRemoteModal.svelte";
   import RepoChangesModal from "./lib/components/remote/RepoChangesModal.svelte";
@@ -38,7 +41,12 @@
   let repoChangesOpen = $state(false);
 
   onMount(() => {
-    appState.loadInitialData();
+    void appState
+      .loadInitialData()
+      .then(() => api.getLoadWarnings())
+      .then((warnings) => warnings?.forEach(showLoadWarning))
+      .catch((err) => appState.showError(err));
+    EventsOn("load:warning", showLoadWarning);
 
     EventsOn("status:changed", (payload: orchestrator.SyncPlan) => {
       appState.handleStatusChanged(payload);
@@ -96,10 +104,12 @@
     try {
       appState.isSyncing = true;
       const fingerprint = appState.statusPlan?.fingerprint || "";
-      await api.executeSync(fingerprint, resolutions);
+      const result = await api.executeSync(fingerprint, resolutions);
       appState.previewModalOpen = false;
       await appState.refreshAll();
-      appState.addToast("success", t("toasts.sync_success"));
+      const { synced, skipped } = summarizeSyncResult(result);
+      if (skipped > 0) appState.addSyncReview(synced, skipped);
+      else appState.addToast("success", t("toasts.sync_success"));
     } catch (err) {
       const parsed = parseError(err);
       appState.showError(err);
@@ -255,7 +265,11 @@
     onchangeRoot={handleSelectRoot}
   >
     {#snippet notifications()}
-      <NotificationCenter items={allNotifications} />
+      <NotificationCenter
+        items={allNotifications}
+        ondismiss={(id) => appState.dismissAlert(id)}
+        onclear={() => appState.clearAlerts()}
+      />
     {/snippet}
   </TitleBar>
 
@@ -303,6 +317,27 @@
   />
 
   <TutorialModal open={appState.tutorialOpen} onfinish={() => appState.finishTutorial()} />
+
+  <AgentSetupModal
+    open={appState.agentSetupOpen && !appState.tutorialOpen && !appState.settingsDrawerOpen}
+    initialScan={appState.agentScan}
+    onclose={() => {
+      appState.closeAgentSetup();
+    }}
+    oncomplete={async () => {
+      try {
+        appState.config = await api.getConfig();
+        appState.afterRuleChange();
+      } catch (err) {
+        appState.showError(err);
+      }
+    }}
+    onreviewRules={() => {
+      if (appState.navigate("rules")) {
+        appState.closeAgentSetup();
+      }
+    }}
+  />
 
   <SettingsDrawer
     open={appState.settingsDrawerOpen}

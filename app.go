@@ -94,6 +94,9 @@ func (a *App) GetConfig() (*config.Config, error) {
 	return a.svc.GetConfig()
 }
 
+// GetLoadWarnings lists the settings files that could not be read since the app started.
+func (a *App) GetLoadWarnings() []service.LoadWarning { return a.svc.LoadWarnings() }
+
 // UpdateSettings updates user settings and applies the ones that act on the desktop: the
 // scheduler, the tray icon and the Windows startup entry.
 func (a *App) UpdateSettings(payload SettingsPayload) (*config.Config, error) {

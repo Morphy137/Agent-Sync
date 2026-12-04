@@ -3,6 +3,7 @@
   import { t } from "../i18n";
   import { appState, type AppView } from "../stores/appState.svelte";
   import Button from "./Button.svelte";
+  import { overlay } from "./overlay";
 
   interface Props {
     open: boolean;
@@ -54,8 +55,8 @@
 
   function handleKeydown(e: KeyboardEvent) {
     if (!open) return;
-    if (e.key === "Escape") onfinish();
-    else if (e.key === "ArrowRight") next();
+    // Escape is handled by the overlay focus trap.
+    if (e.key === "ArrowRight") next();
     else if (e.key === "ArrowLeft") back();
   }
 </script>
@@ -70,6 +71,8 @@
       aria-modal="true"
       aria-label={t("tutorial.aria_label")}
       aria-describedby="tutorial-body"
+      tabindex="-1"
+      use:overlay={() => onfinish()}
     >
       <div class="tutorial-icon" aria-hidden="true">
         <step.icon size={28} />

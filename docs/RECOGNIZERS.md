@@ -78,12 +78,19 @@ Detected kinds: `skill`, `mcp`, `instructions`; anything else is `file` or `fold
 
 | Field | Meaning |
 |---|---|
-| `detect.folderNames` | Folder base names that identify the profile (case-insensitive) — score +2 |
-| `detect.anyOf` | `{ "file": "…" }` / `{ "dir": "…" }` that may exist directly inside the folder — score +1 each |
+| `detect.folderNames` | Folder base names that identify the profile (case-insensitive). When present, a matching name is required — score +2 |
+| `detect.anyOf` | `{ "file": "…" }` / `{ "dir": "…" }` inside the folder — score +1 each; these do not bypass a declared folder name |
 | `placements.<kind>` | Where a source of that kind goes: `path` relative to the detected folder, or to the user home when `"base": "home"` |
 | `placements.<kind>.transform` | Optional transform (forces one-way) |
 
-The highest score wins; ties go to the first profile in the list. `{name}` in a path is replaced by
+The uniquely highest score wins; equal highest scores are ambiguous and remain unrecognized.
+Generic files such as `settings.json`, instruction files, or a `skills/` directory cannot make
+an unrelated folder match a profile with a different declared folder name. This also applies to
+existing user overrides: regenerating `recognizers.json` is not required. For a custom folder,
+declare its actual base name in a profile, or use a custom profile without `folderNames` and
+distinctive content conditions. A location alias alone does not establish an agent's identity.
+
+`{name}` in a path is replaced by
 the source name (file name without extension, folder name, or the skill's frontmatter `name` when it
 is a single safe path segment). Placement paths must be relative, use `/`, and may not contain `..`.
 
@@ -112,8 +119,8 @@ skills).
   compatible. A Claude-style `{ "type": "http", "url": … }` entry may connect as SSE.
 - Codex expects `http_headers`; a Claude `headers` field is copied as-is and ignored by Codex.
 - `~/.gemini` is shared by Gemini CLI and Antigravity; a folder named `.gemini` is detected as Gemini CLI.
-- Antigravity's desktop/IDE config folder is `~/.gemini/config`; it is detected only through
-  `mcp_config.json` because `config` is too generic a name.
+- Agent setup checks Antigravity's known `~/.gemini/config` location explicitly. An arbitrary
+  folder called `config` is not identified as Antigravity merely because it has `mcp_config.json`.
 
 ## Adding your own tool
 

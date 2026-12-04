@@ -85,8 +85,8 @@ func (s *Set) DetectSource(absPath string) (SourceInfo, error) {
 	return result, nil
 }
 
-// DetectFolder returns the highest scoring enabled profile for absFolder. Ties keep the
-// profile listed first. ok is false when nothing matched or the folder does not exist.
+// DetectFolder returns the uniquely highest scoring enabled profile for absFolder.
+// ok is false for ambiguous matches, no match, or a nonexistent folder.
 func (s *Set) DetectFolder(absFolder string) (FolderProfile, bool) {
 	info, err := os.Stat(absFolder)
 	if err != nil || !info.IsDir() {
@@ -95,6 +95,7 @@ func (s *Set) DetectFolder(absFolder string) (FolderProfile, bool) {
 
 	baseName := filepath.Base(absFolder)
 	var best FolderProfile
+	ambiguous := false
 	for _, profile := range s.Profiles {
 		if profile.Disabled {
 			continue
@@ -102,14 +103,25 @@ func (s *Set) DetectFolder(absFolder string) (FolderProfile, bool) {
 		score := scoreProfile(profile.Detect, absFolder, baseName)
 		if score > best.Score {
 			best = FolderProfile{ProfileID: profile.ID, Label: profile.Label, Score: score}
+			ambiguous = false
+		} else if score > 0 && score == best.Score {
+			ambiguous = true
 		}
+	}
+	if ambiguous {
+		return FolderProfile{}, false
 	}
 	return best, best.Score > 0
 }
 
 func scoreProfile(detect Detect, absFolder, baseName string) int {
 	score := 0
-	if containsFold(detect.FolderNames, baseName) {
+	if len(detect.FolderNames) > 0 {
+		// A declared folder name is identity, not optional evidence. Generic
+		// contents (settings, skills, instructions) are shared by many clients.
+		if !containsFold(detect.FolderNames, baseName) {
+			return 0
+		}
 		score += folderNameScore
 	}
 	for _, cond := range detect.AnyOf {

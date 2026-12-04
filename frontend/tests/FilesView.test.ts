@@ -67,6 +67,52 @@ describe("files view", () => {
     );
   });
 
+  it("saves with Ctrl+S and shows the shortcut hints", async () => {
+    vi.spyOn(api, "readBrowserFile").mockResolvedValue({
+      content: "before",
+      hash: "old-hash",
+      readOnly: false,
+      absolutePath: "C:/repo/AGENTS.md",
+    });
+    const save = vi.spyOn(api, "saveBrowserFile").mockResolvedValue("new-hash");
+    const view = render(FilesView);
+    const editor = await openEditor(view, "AGENTS.md");
+    expect(view.getByText("Ctrl+S save · Ctrl+F find")).toBeDefined();
+    await fireEvent.input(editor, { target: { value: "after" } });
+    await fireEvent.keyDown(editor, { key: "s", ctrlKey: true });
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith("repo", "AGENTS.md", "after", "old-hash", "C:/repo/AGENTS.md")
+    );
+  });
+
+  it("finds text with Ctrl+F and steps through the matches", async () => {
+    vi.spyOn(api, "readBrowserFile").mockResolvedValue({
+      content: "one two one three one",
+      hash: "hash",
+      readOnly: false,
+      absolutePath: "C:/repo/AGENTS.md",
+    });
+    const view = render(FilesView);
+    const editor = await openEditor(view, "AGENTS.md");
+    await fireEvent.keyDown(editor, { key: "f", ctrlKey: true });
+    const input = (await view.findByRole("searchbox", { name: "Find in file" })) as HTMLInputElement;
+    expect(view.getByText(/Enter next/)).toBeDefined();
+    await fireEvent.input(input, { target: { value: "ONE" } });
+    expect(view.getByText("3")).toBeDefined();
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(view.getByText("1 of 3")).toBeDefined();
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([0, 3]);
+    await fireEvent.keyDown(editor, { key: "F3" });
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([8, 11]);
+    await fireEvent.keyDown(editor, { key: "F3", shiftKey: true });
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([0, 3]);
+    await fireEvent.input(input, { target: { value: "zzz" } });
+    expect(view.getByText("No matches")).toBeDefined();
+    await fireEvent.keyDown(input, { key: "Escape" });
+    expect(view.queryByRole("searchbox")).toBeNull();
+    expect(document.activeElement).toBe(editor);
+  });
+
   it("respects a read-only source", async () => {
     vi.spyOn(api, "readBrowserFile").mockResolvedValue({
       content: "shared",

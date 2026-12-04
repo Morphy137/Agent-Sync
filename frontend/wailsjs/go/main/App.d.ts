@@ -41,6 +41,8 @@ export function DetectSource(arg1:rules.Source):Promise<recognize.SourceInfo>;
 
 export function DiscardRepoFile(arg1:string):Promise<void>;
 
+export function DismissAgentSetup():Promise<config.Config>;
+
 export function ExcludeRepoPath(arg1:string):Promise<service.GitignorePayload>;
 
 export function ExecuteSync(arg1:string,arg2:Array<orchestrator.ConflictResolution>):Promise<orchestrator.SyncResult>;
@@ -54,6 +56,8 @@ export function GetConfig():Promise<config.Config>;
 export function GetGitInfo():Promise<service.GitInfoPayload>;
 
 export function GetGitignore():Promise<service.GitignorePayload>;
+
+export function GetLoadWarnings():Promise<Array<service.LoadWarning>>;
 
 export function GetRecognizersPath():Promise<string>;
 
@@ -78,6 +82,8 @@ export function ImportIntoRepo(arg1:string,arg2:string):Promise<string>;
 export function InitRepository():Promise<void>;
 
 export function InspectPath(arg1:string):Promise<service.PathInfo>;
+
+export function InstallAgentIntegrations(arg1:service.AgentSetupRequest):Promise<service.AgentSetupResult>;
 
 export function InstallUpdate():Promise<void>;
 
@@ -128,6 +134,8 @@ export function SaveRule(arg1:rules.Rule,arg2:string):Promise<service.SaveRuleRe
 export function SaveRuleCategory(arg1:rules.Category,arg2:string):Promise<rules.Category>;
 
 export function SaveRuleSourceFile(arg1:string,arg2:string,arg3:string,arg4:string):Promise<string>;
+
+export function ScanAgents():Promise<service.AgentScanResult>;
 
 export function SelectFile(arg1:string,arg2:string):Promise<string>;
 

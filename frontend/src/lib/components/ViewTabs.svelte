@@ -17,6 +17,9 @@
     { id: "locations", labelKey: "navigation.locations", icon: MapPin },
   ]);
 
+  const PANEL_HOST_SELECTOR = ".tabs-container";
+  const tabId = (view: AppView) => `view-tab-${view}`;
+
   let track = $state<HTMLDivElement | undefined>();
   const buttons: HTMLButtonElement[] = $state([]);
   let thumb = $state({ left: 0, width: 0, ready: false });
@@ -40,14 +43,40 @@
     return () => observer.disconnect();
   });
 
+  /** Moving focus never switches view: opening a view can ask to discard unsaved edits. */
   function handleKeyDown(e: KeyboardEvent, index: number) {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) return;
+    let nextIndex: number;
+    switch (e.key) {
+      case "ArrowRight":
+        nextIndex = (index + 1) % tabs.length;
+        break;
+      case "ArrowLeft":
+        nextIndex = (index - 1 + tabs.length) % tabs.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
     e.preventDefault();
-    const nextIndex = (index + step + tabs.length) % tabs.length;
-    onchange(tabs[nextIndex].id);
     buttons[nextIndex]?.focus();
   }
+
+  /** The app renders the active view right after the tab bar's wrapper; this makes it the tab panel. */
+  $effect(() => {
+    const panel = track?.closest(PANEL_HOST_SELECTOR)?.nextElementSibling;
+    if (!panel) return;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tabId(value));
+    return () => {
+      panel.removeAttribute("role");
+      panel.removeAttribute("aria-labelledby");
+    };
+  });
 </script>
 
 <div class="view-tabs" role="tablist" aria-label={t("navigation.aria_label")} bind:this={track}>
@@ -61,6 +90,7 @@
     {@const Icon = tab.icon}
     <button
       bind:this={buttons[index]}
+      id={tabId(tab.id)}
       type="button"
       role="tab"
       class="view-tab"

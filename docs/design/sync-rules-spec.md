@@ -287,9 +287,10 @@ an entry with `"disabled": true` removes the default with that id.
 ```
 
 Matching rules: `match.type` is `"dir"` or `"file"`; all present conditions must hold.
-`detect`: profile matches a folder when its base name is in `folderNames` (case-insensitive)
-OR any `anyOf` condition holds (file/dir exists directly inside the folder). Score = 2 for
-folder name match + 1 per `anyOf` hit; highest score wins; ties → first in list.
+`detect`: when `folderNames` is nonempty, a matching base name is required (case-insensitive).
+Score = 2 for a folder name match + 1 per `anyOf` hit (file/dir directly inside the folder).
+Content conditions cannot bypass a declared name; custom content-only profiles may omit names.
+The uniquely highest score wins; ties remain unrecognized rather than choosing the first profile.
 `placements.<kind>.path` supports `{name}` (source base name without extension for files,
 folder name for dirs; for skills the frontmatter `name` if present). `base: "home"` means the path
 is relative to the home dir instead of the detected folder.

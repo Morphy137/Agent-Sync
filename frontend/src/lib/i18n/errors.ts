@@ -1,5 +1,5 @@
 import { parseError } from "../api";
-import { t } from "./index";
+import { getDictionary, t } from "./index";
 
 const ERROR_NAMESPACES = ["errors", "remote.errors"] as const;
 
@@ -7,6 +7,12 @@ const ERROR_NAMESPACES = ["errors", "remote.errors"] as const;
 export function describeError(err: unknown): string {
   const parsed = parseError(err);
   if (parsed.code === "unknown") return parsed.message || t("errors.unknown");
+  if (parsed.code === "agent_setup_failed" && parsed.params?.reason) {
+    const key = `agent_setup.errors.${parsed.params.reason}`;
+    if (typeof getDictionary("en").agent_setup?.errors?.[parsed.params.reason] === "string") {
+      return t(key, parsed.params);
+    }
+  }
   for (const namespace of ERROR_NAMESPACES) {
     const key = `${namespace}.${parsed.code}`;
     const translated = t(key, parsed.params);

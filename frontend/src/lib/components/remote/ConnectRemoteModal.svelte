@@ -41,6 +41,10 @@
   const folderIsRepo = $derived(appState.gitInfo?.isRepo ?? false);
   const localChanges = $derived(result?.localChanges ?? []);
 
+  const dirty = $derived(
+    result === null && !connecting && trimmedUrl !== (appState.gitInfo?.remoteUrl ?? "").trim()
+  );
+
   $effect(() => {
     if (!open) return;
     untrack(() => {
@@ -68,7 +72,7 @@
   }
 </script>
 
-<Modal {open} title={t("remote.connect.title")} {onclose}>
+<Modal {open} title={t("remote.connect.title")} {dirty} {onclose}>
   {#if result}
     <div class="result" aria-live="polite">
       <div class="result-head">
@@ -103,7 +107,10 @@
       {#if localChanges.length > 0}
         <section class="changes" aria-labelledby="connect-local-changes-title">
           <h3 id="connect-local-changes-title" class="changes-title">
-            {t(`remote.connect.local_changes_title_${localChanges.length === 1 ? "one" : "other"}`, { count: localChanges.length })}
+            {t(
+              `remote.connect.local_changes_title_${localChanges.length === 1 ? "one" : "other"}`,
+              { count: localChanges.length }
+            )}
           </h3>
           <p class="muted">{t("remote.connect.local_changes_hint")}</p>
           <ul class="change-list">
@@ -346,7 +353,7 @@
     flex-shrink: 0;
     min-width: 72px;
     text-align: center;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     padding: 1px var(--space-2);
     border-radius: var(--radius-xs);

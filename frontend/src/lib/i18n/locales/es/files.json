@@ -24,6 +24,15 @@
     "saved": "Archivo guardado.",
     "editor_label": "Editar {name}",
     "unsaved_confirm": "¿Descartar los cambios sin guardar?",
-    "changed_externally": "Este archivo cambió fuera de AgentSync. Copia tus cambios y vuelve a abrirlo antes de guardar."
+    "changed_externally": "Este archivo cambió fuera de AgentSync. Copia tus cambios y vuelve a abrirlo antes de guardar.",
+    "shortcut_hint": "Ctrl+S guardar · Ctrl+F buscar",
+    "find": "Buscar en el archivo",
+    "find_placeholder": "Buscar en este archivo",
+    "find_previous": "Coincidencia anterior",
+    "find_next": "Coincidencia siguiente",
+    "find_close": "Cerrar búsqueda",
+    "find_position": "{current} de {total}",
+    "find_none": "Sin coincidencias",
+    "find_hint": "Intro siguiente · Mayús+Intro anterior · F3 seguir buscando · Esc cerrar"
   }
 }

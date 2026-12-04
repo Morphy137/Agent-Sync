@@ -443,9 +443,8 @@ func TestDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := rulesync.Diff{LeftLabel: "source", RightLabel: "destination", Left: "left", Right: "right"}
-	if diff != want {
-		t.Fatalf("expected %+v, got %+v", want, diff)
+	if diff.LeftLabel != "source" || diff.RightLabel != "destination" || diff.Left != "left" || diff.Right != "right" {
+		t.Fatalf("unexpected diff %+v", diff)
 	}
 	for _, rel := range []string{"bin.dat", "bad.txt", "big.txt"} {
 		diff, err := e.engine.Diff(all, "r1", "d1", rel)
@@ -569,5 +568,79 @@ func TestSharedFolderDestinations(t *testing.T) {
 	e.sync(all)
 	if e.read(filepath.Join(e.locA, "skills", "a", "SKILL.md")) != "first" {
 		t.Fatal("conflicting target must not be deleted")
+	}
+}
+
+func TestDiffDescribesSides(t *testing.T) {
+	e := newEnv(t)
+	source, target := filepath.Join(e.repo, "a.md"), filepath.Join(e.locA, "a.md")
+	e.write(source, "base")
+	all := []rules.Rule{repoRule("r1", "a.md", dest("d1", aliasA, "a.md", rules.ModeTwoWay))}
+	diffNow := func() rulesync.Diff {
+		t.Helper()
+		diff, err := e.engine.Diff(all, "r1", "d1", "a.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return diff
+	}
+
+	diff := diffNow()
+	if diff.Changed != rulesync.ChangedUnknown || diff.RightSide.Exists || diff.RightSide.Hash != "" {
+		t.Fatalf("a missing, never synced target must be reported as such: %+v", diff)
+	}
+	if diff.LeftSide.Role != rulesync.RoleRepository || diff.RightSide.Role != rulesync.RoleThisPC ||
+		diff.RightSide.Name != aliasA || diff.LeftSide.Path != source || diff.LeftSide.ModTime == "" {
+		t.Fatalf("unexpected sides %+v", diff)
+	}
+
+	e.sync(all)
+	e.write(target, "")
+	if diff = diffNow(); diff.Changed != rulesync.ChangedRight || !diff.RightSide.Exists || diff.RightSide.Hash == "" {
+		t.Fatalf("an empty file is not a missing one: %+v", diff)
+	}
+	e.write(source, "newer")
+	if diff = diffNow(); diff.Changed != rulesync.ChangedBoth {
+		t.Fatalf("expected both, got %s", diff.Changed)
+	}
+	e.write(target, "base")
+	if diff = diffNow(); diff.Changed != rulesync.ChangedLeft {
+		t.Fatalf("expected left, got %s", diff.Changed)
+	}
+}
+
+func TestResolveRefusesFilesChangedSinceReview(t *testing.T) {
+	for _, side := range []string{"source", "target"} {
+		for _, choice := range []string{rulesync.UseSource, rulesync.UseTarget, rulesync.UseCustom} {
+			t.Run(side+"/"+choice, func(t *testing.T) {
+				e := newEnv(t)
+				source, target := filepath.Join(e.repo, "a.md"), filepath.Join(e.locA, "a.md")
+				e.write(source, "left")
+				e.write(target, "right")
+				all := []rules.Rule{repoRule("r1", "a.md", dest("d1", aliasA, "a.md", rules.ModeTwoWay))}
+				diff, err := e.engine.Diff(all, "r1", "d1", "a.md")
+				if err != nil {
+					t.Fatal(err)
+				}
+				res := rulesync.Resolution{
+					RuleID: "r1", DestID: "d1", RelPath: "a.md", Choice: choice, Content: "merged",
+					ExpectedSourceHash: &diff.LeftSide.Hash, ExpectedTargetHash: &diff.RightSide.Hash,
+				}
+				original, changed := "left", source
+				if side == "target" {
+					original, changed = "right", target
+				}
+				e.write(changed, "edited meanwhile")
+				_, _, err = e.engine.Resolve(all, res)
+				expectCode(t, err, apperr.FileChanged)
+				if e.read(changed) != "edited meanwhile" {
+					t.Fatal("the newer edit was overwritten")
+				}
+				e.write(changed, original)
+				if _, _, err := e.engine.Resolve(all, res); err != nil {
+					t.Fatal(err)
+				}
+			})
+		}
 	}
 }

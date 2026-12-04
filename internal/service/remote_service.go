@@ -10,6 +10,7 @@ import (
 	"agentsync/internal/apperr"
 	"agentsync/internal/backup"
 	"agentsync/internal/config"
+	"agentsync/internal/githistory"
 	"agentsync/internal/gitops"
 	"agentsync/internal/orchestrator"
 	"agentsync/internal/rules"
@@ -25,8 +26,8 @@ const (
 	headRev                  = "HEAD"
 	upstreamRev              = "@{u}"
 	diffLabelRepo            = "repository"
-	diffLabelLocal           = "local"
-	diffLabelRemote          = "remote"
+	diffLabelThisPC          = "this_pc"
+	diffLabelServer          = "server"
 )
 
 // SubscriptionInfo is a subscription plus its latest known update status.
@@ -114,6 +115,8 @@ func (s *Service) AddSubscription(url, name string) (*config.Subscription, error
 
 // RemoveSubscription deletes the clone and every local rule fed by it. Files already copied stay in place.
 func (s *Service) RemoveSubscription(id string) error {
+	// Wait for a running fetch, which keeps files of the clone open.
+	defer s.lockRepo(subscriptionsRoot(id))()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -162,13 +165,19 @@ func (s *Service) RemoveSubscription(id string) error {
 	return nil
 }
 
-func (s *Service) checkSubscriptionLocked(idx int) (subscriptions.UpdateInfo, error) {
-	info, err := subscriptions.Check(s.cfg.Subscriptions[idx])
-	if err != nil {
-		return info, err
+// subscription returns a configured subscription.
+func (s *Service) subscription(id string) (config.Subscription, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.subscriptionIndexLocked(id)
+	if idx < 0 {
+		return config.Subscription{}, subscriptionNotFound(id)
 	}
-	s.recordSubscriptionCheckLocked(idx, info)
-	return info, nil
+	return s.cfg.Subscriptions[idx], nil
+}
+
+func subscriptionNotFound(id string) error {
+	return apperr.New(apperr.SubscriptionNotFound).WithParam("subscription", id)
 }
 
 // recordSubscriptionCheckLocked stores the latest update status of a subscription and its check time.
@@ -179,30 +188,37 @@ func (s *Service) recordSubscriptionCheckLocked(idx int, info subscriptions.Upda
 }
 
 // CheckSubscription fetches the remote and reports incoming changes without touching any file.
+// The fetch runs without the service lock.
 func (s *Service) CheckSubscription(id string) (*subscriptions.UpdateInfo, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	idx := s.subscriptionIndexLocked(id)
-	if idx < 0 {
-		return nil, apperr.New(apperr.SubscriptionNotFound).WithParam("subscription", id)
-	}
-	info, err := s.checkSubscriptionLocked(idx)
+	sub, err := s.subscription(id)
 	if err != nil {
 		return nil, err
 	}
+	defer s.lockRepo(subscriptionsRoot(id))()
+	offline, err := subscriptions.FetchRemote(sub)
+	if err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.subscriptionIndexLocked(id)
+	if idx < 0 {
+		return nil, subscriptionNotFound(id)
+	}
+	info, err := subscriptions.Inspect(s.cfg.Subscriptions[idx], offline)
+	if err != nil {
+		return nil, err
+	}
+	s.recordSubscriptionCheckLocked(idx, info)
 	return &info, nil
 }
 
-// updateSubscriptionLocked pulls the subscription and applies its rules (conflicts are left for the user).
-func (s *Service) updateSubscriptionLocked(idx int) (*SubscriptionUpdateResult, error) {
-	return s.applySubscriptionUpdateLocked(idx, subscriptions.Update)
-}
-
-// applySubscriptionUpdateLocked advances the clone with pull and applies the subscription's rules.
-func (s *Service) applySubscriptionUpdateLocked(idx int, pull func(config.Subscription) ([]string, error)) (*SubscriptionUpdateResult, error) {
+// applySubscriptionUpdateLocked advances the clone to the fetched commits and applies the
+// subscription's rules (conflicts are left for the user).
+func (s *Service) applySubscriptionUpdateLocked(idx int) (*SubscriptionUpdateResult, error) {
 	sub := s.cfg.Subscriptions[idx]
-	changed, err := pull(sub)
+	changed, err := subscriptions.UpdateFromFetched(sub)
 	if err != nil {
 		return nil, err
 	}
@@ -235,16 +251,29 @@ func (s *Service) applySubscriptionUpdateLocked(idx int, pull func(config.Subscr
 	return &SubscriptionUpdateResult{ChangedFiles: changed, Applied: applied}, nil
 }
 
-// UpdateSubscription downloads the latest remote content and applies the subscription's rules.
+// UpdateSubscription downloads the latest remote content, without holding the service lock, and
+// applies the subscription's rules.
 func (s *Service) UpdateSubscription(id string) (*SubscriptionUpdateResult, error) {
+	sub, err := s.subscription(id)
+	if err != nil {
+		return nil, err
+	}
+	defer s.lockRepo(subscriptionsRoot(id))()
+	offline, err := subscriptions.FetchRemote(sub)
+	if err != nil {
+		return nil, err
+	}
+	if offline {
+		return nil, apperr.New(apperr.GitNetwork)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	idx := s.subscriptionIndexLocked(id)
 	if idx < 0 {
-		return nil, apperr.New(apperr.SubscriptionNotFound).WithParam("subscription", id)
+		return nil, subscriptionNotFound(id)
 	}
-	res, err := s.updateSubscriptionLocked(idx)
+	res, err := s.applySubscriptionUpdateLocked(idx)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +337,14 @@ func (s *Service) GetSubscriptionIncomingDiff(id, relPath string) (*rulesync.Dif
 	if err != nil {
 		return nil, err
 	}
-	return buildDiff(diffLabelLocal, diffLabelRemote, before, after), nil
+	root := subscriptionsRoot(id)
+	name := s.cfg.Subscriptions[s.subscriptionIndexLocked(id)].Name
+	left := committedSide(rulesync.RoleRepository, root, headRev, relPath, before, before != nil)
+	right := committedSide(rulesync.RoleServer, root, upstreamRev, relPath, after, after != nil)
+	left.Name, right.Name = name, name
+	diff := buildDiff(diffLabelRepo, diffLabelServer, before, after, left, right)
+	diff.Changed = incomingChangedSide(root, relPath)
+	return diff, nil
 }
 
 // subscriptionFetch is the outcome of fetching one subscription clone.
@@ -317,12 +353,14 @@ type subscriptionFetch struct {
 	err     error
 }
 
-// fetchSubscriptions fetches every subscription clone. It reads no Service state, so periodic
-// checks run it without the service lock and keep the app responsive while the network is slow.
-func fetchSubscriptions(subs []config.Subscription) map[string]subscriptionFetch {
+// fetchSubscriptions fetches every subscription clone under its own lock. Periodic checks run it
+// without the service lock and keep the app responsive while the network is slow.
+func (s *Service) fetchSubscriptions(subs []config.Subscription) map[string]subscriptionFetch {
 	fetched := make(map[string]subscriptionFetch, len(subs))
 	for _, sub := range subs {
+		unlock := s.lockRepo(subscriptionsRoot(sub.ID))
 		offline, err := subscriptions.FetchRemote(sub)
+		unlock()
 		fetched[sub.ID] = subscriptionFetch{offline: offline, err: err}
 	}
 	return fetched
@@ -347,7 +385,7 @@ func (s *Service) checkFetchedSubscriptionsLocked(fetched map[string]subscriptio
 		if info.Offline || info.Behind == 0 || !sub.AutoUpdate {
 			continue
 		}
-		result, err := s.applySubscriptionUpdateLocked(idx, subscriptions.UpdateFromFetched)
+		result, err := s.applySubscriptionUpdateLocked(idx)
 		if err == nil {
 			applied.add(sub.Name, result.Applied.Written+result.Applied.Deleted)
 		}
@@ -362,8 +400,7 @@ func (s *Service) checkFetchedSubscriptionsLocked(fetched map[string]subscriptio
 // ConnectRemote attaches the root folder to a remote repository without losing local files.
 // Local differences are left uncommitted so the user can review them before syncing.
 func (s *Service) ConnectRemote(url string) (*gitops.ConnectRemoteResult, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lockRootRepo()()
 
 	if s.cfg.RootPath == "" {
 		return nil, apperr.New(apperr.RootNotFound)
@@ -393,10 +430,11 @@ func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) 
 		return nil, err
 	}
 	runner := gitops.NewRunner(s.cfg.RootPath)
-	head, _, err := runner.ShowFile(headRev, relPath)
+	head, inHead, err := runner.ShowFile(headRev, relPath)
 	if err != nil {
 		return nil, err
 	}
+	committedHead := committedSide(rulesync.RoleRepository, s.cfg.RootPath, headRev, relPath, head, inHead)
 
 	switch mode {
 	case diffModeWorking:
@@ -404,13 +442,22 @@ func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) 
 		if readErr != nil && !os.IsNotExist(readErr) {
 			return nil, apperr.Wrap(apperr.Unknown, readErr)
 		}
-		return buildDiff(diffLabelRepo, diffLabelLocal, head, working), nil
-	case diffModeIncoming:
-		upstream, _, err := runner.ShowFile(upstreamRev, relPath)
+		side, err := rulesync.DescribeFile(rulesync.RoleThisPC, "", abs)
 		if err != nil {
 			return nil, err
 		}
-		return buildDiff(diffLabelLocal, diffLabelRemote, head, upstream), nil
+		diff := buildDiff(diffLabelRepo, diffLabelThisPC, head, working, committedHead, side)
+		diff.Changed = rulesync.ChangedSide(false, committedHead.Hash != side.Hash)
+		return diff, nil
+	case diffModeIncoming:
+		upstream, inUpstream, err := runner.ShowFile(upstreamRev, relPath)
+		if err != nil {
+			return nil, err
+		}
+		server := committedSide(rulesync.RoleServer, s.cfg.RootPath, upstreamRev, relPath, upstream, inUpstream)
+		diff := buildDiff(diffLabelRepo, diffLabelServer, head, upstream, committedHead, server)
+		diff.Changed = incomingChangedSide(s.cfg.RootPath, relPath)
+		return diff, nil
 	}
 	return nil, apperr.New(apperr.Unknown).WithParam("mode", mode)
 }
@@ -434,24 +481,37 @@ func (s *Service) DiscardRepoFile(relPath string) error {
 		}
 	}
 	runner := gitops.NewRunner(s.cfg.RootPath)
-	_, inHead, err := runner.ShowFile(headRev, relPath)
-	if err != nil {
+	if _, err := runner.DiscardPath(relPath); err != nil {
 		return err
-	}
-	if inHead {
-		if _, err := runner.DiscardPath(relPath); err != nil {
-			return err
-		}
-	} else if err := os.Remove(abs); err != nil && !os.IsNotExist(err) {
-		return apperr.Wrap(apperr.WriteFailed, err)
 	}
 	s.emitStatusLocked()
 	return nil
 }
 
+// committedSide describes a version stored in git, as opposed to a file on disk.
+func committedSide(role, root, rev, relPath string, content []byte, exists bool) rulesync.DiffSide {
+	side := rulesync.DiffSide{Role: role, Path: filepath.ToSlash(relPath), Exists: exists}
+	if exists {
+		side.Hash = editorHash(content)
+		side.ModTime = githistory.LastChange(root, rev, relPath)
+	}
+	return side
+}
+
+// incomingChangedSide tells which side has commits for relPath that the other one lacks.
+func incomingChangedSide(root, relPath string) string {
+	return rulesync.ChangedSide(
+		githistory.ChangedBetween(root, upstreamRev, headRev, relPath),
+		githistory.ChangedBetween(root, headRev, upstreamRev, relPath),
+	)
+}
+
 // buildDiff packages two file versions for the UI, flagging binary or oversized content.
-func buildDiff(leftLabel, rightLabel string, left, right []byte) *rulesync.Diff {
-	diff := &rulesync.Diff{LeftLabel: leftLabel, RightLabel: rightLabel}
+func buildDiff(leftLabel, rightLabel string, left, right []byte, leftSide, rightSide rulesync.DiffSide) *rulesync.Diff {
+	diff := &rulesync.Diff{
+		LeftLabel: leftLabel, RightLabel: rightLabel,
+		LeftSide: leftSide, RightSide: rightSide, Changed: rulesync.ChangedUnknown,
+	}
 	if isBinaryContent(left) || isBinaryContent(right) || len(left) > rulesync.MaxDiffBytes || len(right) > rulesync.MaxDiffBytes {
 		diff.Binary = true
 		return diff
@@ -492,7 +552,15 @@ func (s *Service) syncRulesAfterGitLocked(res *orchestrator.SyncResult) error {
 	res.RulesSkipped = applied.Skipped
 	res.BackupSessions = append(res.BackupSessions, applied.Backups...)
 
-	if len(applied.CapturedRepoPaths) == 0 || !gitops.IsRepo(s.cfg.RootPath) {
+	if err := s.pushCapturedLocked(applied.CapturedRepoPaths, res); err != nil {
+		return err
+	}
+	return applied.PartialError()
+}
+
+// pushCapturedLocked commits and pushes the repo files changed by captures.
+func (s *Service) pushCapturedLocked(captured []string, res *orchestrator.SyncResult) error {
+	if len(captured) == 0 || !gitops.IsRepo(s.cfg.RootPath) {
 		return nil
 	}
 	runner := gitops.NewRunner(s.cfg.RootPath)
@@ -504,7 +572,7 @@ func (s *Service) syncRulesAfterGitLocked(res *orchestrator.SyncResult) error {
 	if hostErr != nil || hostname == "" {
 		hostname = "local"
 	}
-	if err := runner.CommitPaths(applied.CapturedRepoPaths, "chore(sync): update rule sources from "+hostname); err != nil {
+	if err := runner.CommitPaths(captured, "chore(sync): update rule sources from "+hostname); err != nil {
 		return err
 	}
 	if !runner.HasUpstream() {

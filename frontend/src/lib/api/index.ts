@@ -104,6 +104,7 @@ export const api = {
   deleteRuleCategory: (id: string, scope: RuleScope): Promise<void> =>
     AppBindings.DeleteRuleCategory(id, scope),
   migrateRuleCategories: (): Promise<void> => AppBindings.MigrateRuleCategories(),
+  getLoadWarnings: (): Promise<service.LoadWarning[]> => AppBindings.GetLoadWarnings(),
   syncRules: (): Promise<rulesync.ApplyResult> => AppBindings.SyncRules(),
   resolveRuleFile: (resolution: rulesync.Resolution): Promise<void> =>
     AppBindings.ResolveRuleFile(resolution),
@@ -139,6 +140,12 @@ export const api = {
   saveLocation: (alias: string, path: string): Promise<config.Config> =>
     AppBindings.SaveLocation(alias, path),
   removeLocation: (alias: string): Promise<config.Config> => AppBindings.RemoveLocation(alias),
+
+  // Explicit, per-computer agent setup. Discovery never installs integrations.
+  scanAgents: (): Promise<service.AgentScanResult> => AppBindings.ScanAgents(),
+  installAgentIntegrations: (request: service.AgentSetupRequest): Promise<service.AgentSetupResult> =>
+    AppBindings.InstallAgentIntegrations(request),
+  dismissAgentSetup: (): Promise<config.Config> => AppBindings.DismissAgentSetup(),
 
   // Subscriptions
   listSubscriptions: (): Promise<service.SubscriptionInfo[]> => AppBindings.ListSubscriptions(),

@@ -68,6 +68,7 @@ export namespace config {
 	    language: string;
 	    theme: string;
 	    tutorialCompleted: boolean;
+	    agentSetupCompleted: boolean;
 	    disableUpdateCheck: boolean;
 	    autoApplyUpdates: boolean;
 	    closeToTray: boolean;
@@ -91,6 +92,7 @@ export namespace config {
 	        this.language = source["language"];
 	        this.theme = source["theme"];
 	        this.tutorialCompleted = source["tutorialCompleted"];
+	        this.agentSetupCompleted = source["agentSetupCompleted"];
 	        this.disableUpdateCheck = source["disableUpdateCheck"];
 	        this.autoApplyUpdates = source["autoApplyUpdates"];
 	        this.closeToTray = source["closeToTray"];
@@ -610,6 +612,28 @@ export namespace rules {
 
 export namespace rulesync {
 	
+	export class DestinationError {
+	    ruleId: string;
+	    ruleName: string;
+	    destId: string;
+	    path: string;
+	    code: string;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DestinationError(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ruleId = source["ruleId"];
+	        this.ruleName = source["ruleName"];
+	        this.destId = source["destId"];
+	        this.path = source["path"];
+	        this.code = source["code"];
+	        this.message = source["message"];
+	    }
+	}
 	export class ApplyResult {
 	    written: number;
 	    captured: number;
@@ -617,6 +641,7 @@ export namespace rulesync {
 	    backups: string[];
 	    skipped: number;
 	    capturedRepoPaths: string[];
+	    errors: DestinationError[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ApplyResult(source);
@@ -630,8 +655,28 @@ export namespace rulesync {
 	        this.backups = source["backups"];
 	        this.skipped = source["skipped"];
 	        this.capturedRepoPaths = source["capturedRepoPaths"];
+	        this.errors = this.convertValues(source["errors"], DestinationError);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
+	
 	export class FileStatus {
 	    relPath: string;
 	    sourceAbs: string;
@@ -688,6 +733,28 @@ export namespace rulesync {
 		    return a;
 		}
 	}
+	export class DiffSide {
+	    role: string;
+	    name: string;
+	    path: string;
+	    exists: boolean;
+	    modTime: string;
+	    hash: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiffSide(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.role = source["role"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.exists = source["exists"];
+	        this.modTime = source["modTime"];
+	        this.hash = source["hash"];
+	    }
+	}
 	export class Diff {
 	    leftLabel: string;
 	    rightLabel: string;
@@ -695,6 +762,9 @@ export namespace rulesync {
 	    right: string;
 	    binary: boolean;
 	    transform: boolean;
+	    leftSide: DiffSide;
+	    rightSide: DiffSide;
+	    changed: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Diff(source);
@@ -708,8 +778,30 @@ export namespace rulesync {
 	        this.right = source["right"];
 	        this.binary = source["binary"];
 	        this.transform = source["transform"];
+	        this.leftSide = this.convertValues(source["leftSide"], DiffSide);
+	        this.rightSide = this.convertValues(source["rightSide"], DiffSide);
+	        this.changed = source["changed"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
+	
 	
 	export class RuleStatus {
 	    rule: rules.Rule;
@@ -791,6 +883,8 @@ export namespace rulesync {
 	    relPath: string;
 	    choice: string;
 	    content?: string;
+	    expectedSourceHash?: string;
+	    expectedTargetHash?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Resolution(source);
@@ -803,6 +897,8 @@ export namespace rulesync {
 	        this.relPath = source["relPath"];
 	        this.choice = source["choice"];
 	        this.content = source["content"];
+	        this.expectedSourceHash = source["expectedSourceHash"];
+	        this.expectedTargetHash = source["expectedTargetHash"];
 	    }
 	}
 
@@ -810,6 +906,102 @@ export namespace rulesync {
 
 export namespace service {
 	
+	export class AgentCandidate {
+	    id: string;
+	    name: string;
+	    path: string;
+	    skillPath: string;
+	    mcpPath: string;
+	    canInstallSkill: boolean;
+	    canConnectMCP: boolean;
+	    configured: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentCandidate(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.skillPath = source["skillPath"];
+	        this.mcpPath = source["mcpPath"];
+	        this.canInstallSkill = source["canInstallSkill"];
+	        this.canConnectMCP = source["canConnectMCP"];
+	        this.configured = source["configured"];
+	    }
+	}
+	export class AgentScanResult {
+	    candidates: AgentCandidate[];
+	    completed: boolean;
+	    cliPath: string;
+	    cliFound: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentScanResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.candidates = this.convertValues(source["candidates"], AgentCandidate);
+	        this.completed = source["completed"];
+	        this.cliPath = source["cliPath"];
+	        this.cliFound = source["cliFound"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class AgentSetupRequest {
+	    agentIds: string[];
+	    installSkill: boolean;
+	    connectMCP: boolean;
+	    confirm: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentSetupRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.agentIds = source["agentIds"];
+	        this.installSkill = source["installSkill"];
+	        this.connectMCP = source["connectMCP"];
+	        this.confirm = source["confirm"];
+	    }
+	}
+	export class AgentSetupResult {
+	    installed: string[];
+	    warnings: string[];
+	    ruleIds: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new AgentSetupResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.installed = source["installed"];
+	        this.warnings = source["warnings"];
+	        this.ruleIds = source["ruleIds"];
+	    }
+	}
 	export class BackupEntry {
 	    id: string;
 	    kind: string;
@@ -922,6 +1114,22 @@ export namespace service {
 	        this.exists = source["exists"];
 	        this.content = source["content"];
 	        this.missingRecommended = source["missingRecommended"];
+	    }
+	}
+	export class LoadWarning {
+	    code: string;
+	    path: string;
+	    backup: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LoadWarning(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.code = source["code"];
+	        this.path = source["path"];
+	        this.backup = source["backup"];
 	    }
 	}
 	export class LocationInfo {

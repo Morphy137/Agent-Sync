@@ -555,6 +555,13 @@
         />
 
         <div class="help-actions">
+          <Button variant="secondary" size="sm" onclick={async () => {
+            await saveNow();
+            appState.openAgentSetup();
+            onclose();
+          }}>
+            <span>{t("agent_setup.open")}</span>
+          </Button>
           <Button variant="secondary" size="sm" onclick={() => (changelogOpen = true)}>
             <Sparkles size={14} />
             <span>{t("settings.whats_new")}</span>

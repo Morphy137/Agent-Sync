@@ -1,18 +1,19 @@
 <script lang="ts">
+  import { warnSyncFailures } from "../syncFailures";
   import ViewHeader from "../components/ViewHeader.svelte";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { BellRing, Link2, ListFilter, Plus, RefreshCw, Rss } from "@lucide/svelte";
   import type { service, subscriptions } from "../../../wailsjs/go/models";
   import { api } from "../api";
-  import type { FileDiff } from "../diff/types";
+  import { fileNavigation, type FileDiff } from "../diff/types";
   import { t } from "../i18n";
   import { appState } from "../stores/appState.svelte";
   import Button from "../components/Button.svelte";
   import IconButton from "../components/IconButton.svelte";
   import Modal from "../components/Modal.svelte";
   import Spinner from "../components/Spinner.svelte";
-  import DiffModal from "../components/DiffModal.svelte";
+  import DiffModal from "../components/diff/DiffModal.svelte";
   import SubscriptionCard from "../components/subscriptions/SubscriptionCard.svelte";
   import AddSubscriptionModal from "../components/subscriptions/AddSubscriptionModal.svelte";
   import SuggestionsModal from "../components/subscriptions/SuggestionsModal.svelte";
@@ -25,6 +26,7 @@
     loading: boolean;
     diff: FileDiff | null;
     path: string;
+    subscriptionId: string;
     subscriptionName: string;
   }
 
@@ -42,6 +44,7 @@
     loading: false,
     diff: null,
     path: "",
+    subscriptionId: "",
     subscriptionName: "",
   });
   const checking = new SvelteSet<string>();
@@ -144,6 +147,7 @@
           })
         );
       }
+      warnSyncFailures(result.applied?.errors);
       const skipped = result.applied?.skipped ?? 0;
       if (skipped > 0) {
         appState.addWarning(
@@ -194,7 +198,14 @@
 
   async function openIncomingDiff(item: service.SubscriptionInfo, path: string) {
     const request = ++diffRequest;
-    incomingDiff = { open: true, loading: true, diff: null, path, subscriptionName: item.name };
+    incomingDiff = {
+      open: true,
+      loading: true,
+      diff: null,
+      path,
+      subscriptionId: item.id,
+      subscriptionName: item.name,
+    };
     try {
       const diff = await api.getSubscriptionIncomingDiff(item.id, path);
       if (request === diffRequest) incomingDiff = { ...incomingDiff, diff, loading: false };
@@ -205,6 +216,15 @@
       }
     }
   }
+
+  const incomingNavigation = $derived.by(() => {
+    const item = items.find((entry) => entry.id === incomingDiff.subscriptionId);
+    if (!item) return undefined;
+    const paths = item.update?.incomingFiles ?? [];
+    return fileNavigation(paths, paths.indexOf(incomingDiff.path), (path) =>
+      openIncomingDiff(item, path)
+    );
+  });
 
   function closeIncomingDiff() {
     diffRequest++;
@@ -357,7 +377,7 @@
       <Button variant="secondary" onclick={() => (removeTarget = null)}>
         {t("common.cancel")}
       </Button>
-      <Button variant="primary" loading={removing} onclick={confirmRemove}>
+      <Button variant="danger" loading={removing} onclick={confirmRemove}>
         {t("subscriptions.remove.confirm")}
       </Button>
     </div>
@@ -370,7 +390,8 @@
   subtitle={incomingDiff.path}
   diff={incomingDiff.diff}
   loading={incomingDiff.loading}
-  actions={[{ label: t("common.close"), onclick: closeIncomingDiff }]}
+  note={t("subscriptions.diff.note")}
+  files={incomingNavigation}
   onclose={closeIncomingDiff}
 />
 

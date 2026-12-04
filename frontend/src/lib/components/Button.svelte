@@ -3,7 +3,7 @@
   import Spinner from "./Spinner.svelte";
 
   interface Props {
-    variant?: "primary" | "secondary" | "ghost";
+    variant?: "primary" | "secondary" | "ghost" | "danger";
     size?: "sm" | "md";
     type?: "button" | "submit" | "reset";
     disabled?: boolean;
@@ -135,8 +135,26 @@
     box-shadow: var(--pressed);
   }
 
+  /* Danger: solid --danger-solid with its own readable text color in every theme */
+  .btn-danger {
+    background-color: var(--danger-solid);
+    color: var(--danger-contrast);
+    box-shadow: var(--primary-elev);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: var(--danger-solid-hover);
+    transform: translateY(-1px);
+  }
+
+  .btn-danger:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: var(--elev-1);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .btn,
+    .btn-danger:hover:not(:disabled),
     .btn-primary:hover:not(:disabled),
     .btn-secondary:hover:not(:disabled) {
       transform: none;

@@ -74,6 +74,48 @@ Command `agentsync-cli`, arguments `["mcp"]`, transport **stdio**. Optional envi
 
 ### Agent skill
 
+The desktop app scans known agent configuration folders and configured locations on startup.
+This is read-only discovery under the current user's account, not a scan of other users or a
+guarantee that an agent executable is installed. The first-time setup dialog lists the exact
+destinations and requires explicit client selection before installing anything. You can install
+the bundled AgentSync skill, register its MCP connection, or both, and reopen setup from
+**Locations → Agent integrations → Scan agents**, or from
+**Settings → Help & about → Set up agents**. Opening setup from Locations requests a fresh scan,
+even after setup was completed or skipped. Closing the dialog is not consent; explicitly
+skipping or successfully completing setup remembers the choice on this computer.
+
+MCP registration needs a real `agentsync-cli` executable beside the desktop app or on `PATH`.
+If it is missing, setup can still install the skill without MCP. Clients without a supported
+automatic registration format are shown as unsupported for that operation rather than having
+their configuration guessed. Setup preserves unrelated configuration, backs up existing files,
+and does not apply other pending sync rules or perform Git operations. Reload each client and
+verify tool availability afterward: installed configuration is not a verified live connection.
+
+Confirmed installations create local `one_way` sync rules, not untracked copies. The source
+artifacts stay on this PC; MCP sources contain only the AgentSync server entry and this computer's
+CLI path, never the client's unrelated configuration or credentials. Destinations use location
+aliases mapped to the detected folders, including the appropriate home/shared location when a
+client stores its global MCP configuration or skills outside its own folder. Review the resulting
+sources, destinations and status in **Rules** using **View sync rules** after installation. Repeat
+setup reuses its managed rules instead of creating duplicates, and never applies unrelated
+pending rules. Bootstrap each computer separately rather than sharing machine-specific CLI paths.
+
+Default Antigravity setup uses the shared global `~/.gemini/config/mcp_config.json` and
+`~/.gemini/config/skills/agentsync/` locations, read by its App, CLI and IDE. Legacy directories
+remain discovery evidence rather than obsolete write destinations; explicit custom placements
+are preserved. See Google's [MCP](https://antigravity.google/docs/mcp) and
+[skills](https://antigravity.google/docs/skills) documentation.
+
+Setup prepares temporary files, completion settings, and backups before committing integration
+files. Native configuration changes detected during preparation or immediately before a commit
+are refused rather than overwritten with stale merged output. Existing sources are guarded
+snapshots, not replacement writes. Successful sync baselines are published after native files are
+written and verified, so a retry recognizes unchanged owned native entries while still refusing
+conflicting user edits. Disjoint files from other rules can share a destination folder;
+actual ownership conflicts still block installation. This is not a multi-file filesystem
+transaction: a late I/O failure reports the exact paths already written, and setup is not marked
+complete. Review those files and backups before retrying; no automatic rollback is promised.
+
 `skills/agentsync/SKILL.md` teaches an agent the workflow (status → locations → detect/suggest →
 add rule → sync), the safety rules and CLI fallbacks. Copy the `skills/agentsync` folder into your
 agent's skills folder (for example `~/.claude/skills/agentsync`) — or create an AgentSync rule that
@@ -227,7 +269,9 @@ The GUI, any number of CLI invocations and MCP servers can run at the same time:
   newer data with a stale in-memory copy.
 - The open GUI polls the same files every 2 s (`Service.WatchExternalChanges`) and refreshes its views
   (`rules:changed`, `status:changed`) when the CLI or MCP server changed something.
-- Long operations (a sync with network access) make other processes wait until they finish.
+- Fetches (plan, sync, subscription checks and updates) hold only a per-repository file lock
+  (`<configDir>/repo-<hash>.lock`), so other operations keep working while the network is slow. Operations
+  that write to a remote (a sync that pushes, connecting a remote) or clone make other processes wait.
 
 ---
 
