@@ -357,7 +357,7 @@
       <Button variant="secondary" onclick={() => (removeTarget = null)}>
         {t("common.cancel")}
       </Button>
-      <Button variant="primary" loading={removing} onclick={confirmRemove}>
+      <Button variant="danger" loading={removing} onclick={confirmRemove}>
         {t("subscriptions.remove.confirm")}
       </Button>
     </div>

@@ -226,6 +226,7 @@
       <IconButton
         label={t("subscriptions.card.remove_for", { name: subscription.name })}
         disabled={busy}
+        danger
         onclick={onremove}
       >
         <Trash2 size={16} />

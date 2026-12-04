@@ -6,16 +6,27 @@
     disabled?: boolean;
     ariaExpanded?: boolean;
     ariaPressed?: boolean;
+    /** Destructive action (delete, remove): tinted with the danger color on hover and focus. */
+    danger?: boolean;
     onclick?: (e: MouseEvent) => void;
     children?: Snippet;
   }
 
-  let { label, disabled = false, ariaExpanded, ariaPressed, onclick, children }: Props = $props();
+  let {
+    label,
+    disabled = false,
+    ariaExpanded,
+    ariaPressed,
+    danger = false,
+    onclick,
+    children,
+  }: Props = $props();
 </script>
 
 <button
   type="button"
   class="icon-btn"
+  class:danger
   aria-label={label}
   title={label}
   aria-expanded={ariaExpanded}
@@ -59,6 +70,10 @@
     background-color: var(--surface);
     color: var(--ink);
     box-shadow: var(--elev-1);
+  }
+
+  .icon-btn.danger:hover:not(:disabled) {
+    color: var(--danger-text);
   }
 
   .icon-btn:active:not(:disabled) {
