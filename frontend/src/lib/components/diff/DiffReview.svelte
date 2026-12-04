@@ -37,6 +37,8 @@
   const SIDES: Side[] = ["left", "right"];
   /** Below this width two code columns are unreadable, so the view switches to one column. */
   const NARROW_WIDTH = 600;
+  /** Below this width the two version headers no longer fit side by side. */
+  const STACK_HEADERS_WIDTH = 420;
 
   let { diff, choices, inPlace, mergeTargets, note, menu, busy, onkeep, onmerge, onclose }: Props =
     $props();
@@ -143,7 +145,7 @@
     />
   {:else}
     <p class="changed">{changeSummary(view)}</p>
-    <div class="headers" class:narrow>
+    <div class="headers" class:stacked={width < STACK_HEADERS_WIDTH}>
       {#each SIDES as side (side)}
         <DiffSideHeader
           diff={view}
@@ -234,7 +236,7 @@
     gap: var(--space-2);
   }
 
-  .headers.narrow {
+  .headers.stacked {
     grid-template-columns: minmax(0, 1fr);
   }
 

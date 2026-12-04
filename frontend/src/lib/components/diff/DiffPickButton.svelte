@@ -24,11 +24,12 @@
   class:pressed
   aria-pressed={pressed}
   aria-label={ariaLabel}
-  title={ariaLabel}
+  title={ariaLabel ?? label}
   {disabled}
   {onclick}
 >
-  {#if pressed}<Check size={ICON_SIZE} aria-hidden="true" />{/if}
+  <!-- always laid out, so the button keeps its width when it is pressed -->
+  <span class="check" class:shown={pressed} aria-hidden="true"><Check size={ICON_SIZE} /></span>
   <span class="pick-label">{label}</span>
 </button>
 
@@ -72,7 +73,16 @@
   }
 
   .pressed {
-    border-width: 2px;
+    border-color: var(--ink);
+  }
+
+  .check {
+    display: inline-flex;
+    visibility: hidden;
+  }
+
+  .check.shown {
+    visibility: visible;
   }
 
   .pick:focus-visible {

@@ -86,7 +86,8 @@
   .frame {
     display: flex;
     flex: 1 1 auto;
-    min-height: 160px;
+    /* enough lines to read a change even in short windows, where the dialog scrolls instead */
+    min-height: 260px;
     overflow: hidden;
     border-radius: var(--radius-md);
     background-color: var(--surface-sunken);
