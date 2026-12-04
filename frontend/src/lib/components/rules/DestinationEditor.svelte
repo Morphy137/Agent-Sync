@@ -3,7 +3,6 @@
   import { t } from "../../i18n";
   import IconButton from "../IconButton.svelte";
   import Input from "../Input.svelte";
-  import SegmentedControl from "../SegmentedControl.svelte";
   import Select from "../Select.svelte";
   import Spinner from "../Spinner.svelte";
   import Switch from "../Switch.svelte";
@@ -11,12 +10,10 @@
   import LocationSelect from "./LocationSelect.svelte";
   import {
     DEFAULT_TRANSFORM_KEYS,
-    MODES,
     TRANSFORM_NONE,
     TRANSFORM_TYPES,
     type DestinationDraft,
     type DestinationErrors,
-    type DestinationMode,
     type LocationOption,
     type TransformChoice,
   } from "./ruleUi";
@@ -48,7 +45,6 @@
     onremove,
   }: Props = $props();
 
-  const modeOptions = $derived(MODES.map((m) => ({ value: m, label: t(`rules.mode.${m}`) })));
   const transformOptions = $derived([
     { value: TRANSFORM_NONE, label: t("rules.transform.none") },
     ...TRANSFORM_TYPES.map((type) => ({ value: type, label: t(`rules.transform.${type}`) })),
@@ -118,21 +114,16 @@
     </div>
   {/if}
 
-  <div class="field">
-    <Input
-      label={t("rules.editor.path_label")}
-      value={draft.path}
-      placeholder={t("rules.editor.path_placeholder")}
-      oninput={(path) => onchange({ path })}
-    />
-    {#if errors.path}
-      <p class="field-error" role="alert">{t(errors.path)}</p>
-    {:else if fullPath}
-      <p class="field-hint">{t("rules.editor.path_preview", { path: fullPath })}</p>
-    {:else}
-      <p class="field-hint">{t("rules.editor.path_hint")}</p>
-    {/if}
-  </div>
+  <Input
+    label={t("rules.editor.path_label")}
+    value={draft.path}
+    placeholder={t("rules.editor.path_placeholder")}
+    hint={fullPath
+      ? t("rules.editor.path_preview", { path: fullPath })
+      : t("rules.editor.path_hint")}
+    error={errors.path ? t(errors.path) : undefined}
+    oninput={(path) => onchange({ path })}
+  />
 
   {#if !sourceIsDir}
     <div class="transform-row">
@@ -150,32 +141,15 @@
             label={t("rules.editor.transform_key_label")}
             value={draft.transformKey}
             placeholder={t("rules.editor.transform_key_placeholder")}
+            error={errors.transformKey ? t(errors.transformKey) : undefined}
             oninput={(transformKey) => onchange({ transformKey })}
           />
-          {#if errors.transformKey}
-            <p class="field-error" role="alert">{t(errors.transformKey)}</p>
-          {/if}
         </div>
       {/if}
     </div>
     {#if hasTransform}
       <p class="field-hint">{t("rules.editor.transform_hint")}</p>
     {/if}
-  {/if}
-
-  {#if hasTransform}
-    <p class="mode-note">{t("rules.editor.mode_forced")}</p>
-  {:else}
-    <div class="field">
-      <SegmentedControl
-        label={t("rules.editor.mode_label")}
-        size="sm"
-        options={modeOptions}
-        value={draft.mode}
-        onchange={(mode) => onchange({ mode: mode as DestinationMode })}
-      />
-      <p class="field-hint">{t(`rules.mode_hint.${draft.mode}`)}</p>
-    </div>
   {/if}
 
   {#if draft.ignore.length > 0}
@@ -250,26 +224,10 @@
     color: var(--text-subtle);
   }
 
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .field-hint,
-  .field-error,
-  .mode-note {
+  .field-hint {
     margin: 0;
     font-size: 11px;
-  }
-
-  .field-hint,
-  .mode-note {
     color: var(--text-subtle);
-  }
-
-  .field-error {
-    color: var(--dot-conflict);
   }
 
   .transform-row {

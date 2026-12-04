@@ -304,17 +304,15 @@ describe("RuleEditorModal.svelte", () => {
   it("defaults new rules to local while keeping shared selection and existing scope", async () => {
     appState.openRuleEditor();
     const view = render(RuleEditorModal);
-    expect(view.getByRole("radio", { name: "Local" }).getAttribute("aria-checked")).toBe("true");
-    await fireEvent.click(view.getByRole("radio", { name: "Shared (repository)" }));
-    expect(
-      view.getByRole("radio", { name: "Shared (repository)" }).getAttribute("aria-checked")
-    ).toBe("true");
+    // The scope lives on the last step, which stays mounted but hidden.
+    const radio = (name: string) => view.getByRole("radio", { name, hidden: true });
+    expect(radio("Local").getAttribute("aria-checked")).toBe("true");
+    await fireEvent.click(radio("Shared (repository)"));
+    expect(radio("Shared (repository)").getAttribute("aria-checked")).toBe("true");
 
     appState.openRuleEditor({ rule: instructionsRule as any, scope: "repo" });
     await waitFor(() =>
-      expect(
-        view.getByRole("radio", { name: "Shared (repository)" }).getAttribute("aria-checked")
-      ).toBe("true")
+      expect(radio("Shared (repository)").getAttribute("aria-checked")).toBe("true")
     );
   });
 
@@ -328,29 +326,52 @@ describe("RuleEditorModal.svelte", () => {
     });
     const view = render(RuleEditorModal);
     expect(
-      view.getByRole("radio", { name: "Shared (repository)" }).getAttribute("aria-checked")
+      view
+        .getByRole("radio", { name: "Shared (repository)", hidden: true })
+        .getAttribute("aria-checked")
     ).toBe("true");
   });
 
-  async function openWithPreset() {
+  type View = ReturnType<typeof render>;
+
+  async function clickNext(view: View) {
+    await fireEvent.click(view.getByRole("button", { name: "Next" }));
+  }
+
+  /** Step 2: choose the claude location and wait for its placement suggestion. */
+  async function pickClaudeLocation(view: View) {
+    await fireEvent.click(await view.findByRole("combobox", { name: /^Location/ }));
+    await fireEvent.click(await view.findByRole("option", { name: /claude/ }));
+    await view.findByText("Detected: Claude Code");
+  }
+
+  /** Opens a new rule from a repository file and stops on the destination step, location chosen. */
+  async function openOnDestination() {
     appState.openRuleEditor({
       presetSource: { origin: "repo", path: "shared/AGENTS.md" } as any,
       scope: "repo",
     });
     const view = render(RuleEditorModal);
     await waitFor(() => expect(mockApi.detectSource).toHaveBeenCalled());
-    await fireEvent.click(await view.findByRole("combobox", { name: /^Location/ }));
-    await fireEvent.click(await view.findByRole("option", { name: /claude/ }));
-    await view.findByText("Detected: Claude Code");
+    await clickNext(view);
+    await pickClaudeLocation(view);
+    return view;
+  }
+
+  /** Same, advanced to the last step (options and summary). */
+  async function openWithPreset() {
+    const view = await openOnDestination();
+    await clickNext(view);
     return view;
   }
 
   it("applies the detected placement and saves the rule", async () => {
     mockApi.saveRule.mockResolvedValue({ rule: instructionsRule, collisions: [] });
-    const { getByDisplayValue, getByText } = await openWithPreset();
-
-    expect(getByDisplayValue("CLAUDE.md")).toBeDefined();
-    expect(getByDisplayValue("AGENTS.md")).toBeDefined();
+    const view = await openOnDestination();
+    expect(view.getByDisplayValue("CLAUDE.md")).toBeDefined();
+    await clickNext(view);
+    expect(view.getByDisplayValue("AGENTS.md")).toBeDefined();
+    const { getByText } = view;
 
     await fireEvent.click(getByText("Save rule"));
     await waitFor(() => expect(mockApi.saveRule).toHaveBeenCalled());
@@ -381,12 +402,13 @@ describe("RuleEditorModal.svelte", () => {
       scope: "repo",
     });
     const view = render(RuleEditorModal);
+    await waitFor(() => expect(mockApi.detectSource).toHaveBeenCalled());
+    await clickNext(view);
+    await pickClaudeLocation(view);
+    await clickNext(view);
     await fireEvent.click(await view.findByRole("combobox", { name: /^Category/ }));
     await fireEvent.click(await view.findByRole("option", { name: "Skills" }));
     finishDetection("instructions");
-    await fireEvent.click(await view.findByRole("combobox", { name: /^Location/ }));
-    await fireEvent.click(await view.findByRole("option", { name: /claude/ }));
-    await view.findByText("Detected: Claude Code");
     await fireEvent.click(view.getByText("Save rule"));
     await waitFor(() => expect(mockApi.saveRule).toHaveBeenCalled());
     expect(mockApi.saveRule.mock.calls[0][0].categoryId).toBe("skill");
@@ -405,12 +427,13 @@ describe("RuleEditorModal.svelte", () => {
       scope: "repo",
     });
     const view = render(RuleEditorModal);
+    await waitFor(() => expect(mockApi.detectSource).toHaveBeenCalled());
+    await clickNext(view);
+    await pickClaudeLocation(view);
+    await clickNext(view);
     await fireEvent.click(await view.findByRole("combobox", { name: /^Category/ }));
     await fireEvent.click(await view.findByRole("option", { name: "Uncategorized" }));
     finishDetection("instructions");
-    await fireEvent.click(await view.findByRole("combobox", { name: /^Location/ }));
-    await fireEvent.click(await view.findByRole("option", { name: /claude/ }));
-    await view.findByText("Detected: Claude Code");
     await fireEvent.click(view.getByText("Save rule"));
     await waitFor(() => expect(mockApi.saveRule).toHaveBeenCalled());
     expect(mockApi.saveRule.mock.calls[0][0].categoryId).toBe("uncategorized");
@@ -453,8 +476,8 @@ describe("RuleEditorModal.svelte", () => {
 
   it("validates required fields before saving", async () => {
     appState.openRuleEditor({ scope: "repo" });
-    const { findByText, getByText } = render(RuleEditorModal);
-    await fireEvent.click(getByText("Save rule"));
+    const { findByText, getByRole } = render(RuleEditorModal);
+    await fireEvent.click(getByRole("button", { name: "Next" }));
     expect(await findByText("Choose a source file or folder.")).toBeDefined();
     expect(mockApi.saveRule).not.toHaveBeenCalled();
   });

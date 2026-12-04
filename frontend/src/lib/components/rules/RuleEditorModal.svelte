@@ -1,19 +1,29 @@
 <script lang="ts">
-  import { untrack } from "svelte";
-  import { CheckCheck, CircleHelp, Plus } from "@lucide/svelte";
+  import { tick, untrack } from "svelte";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { rules } from "../../../../wailsjs/go/models";
   import { api, type RuleScope } from "../../api";
   import { appState } from "../../stores/appState.svelte";
   import { t } from "../../i18n";
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
-  import Input from "../Input.svelte";
-  import Select from "../Select.svelte";
-  import SegmentedControl from "../SegmentedControl.svelte";
-  import Switch from "../Switch.svelte";
-  import SourcePicker from "./SourcePicker.svelte";
-  import DestinationEditor from "./DestinationEditor.svelte";
+  import DestinationStep from "./DestinationStep.svelte";
+  import DiscardChangesDialog from "./DiscardChangesDialog.svelte";
+  import OptionsStep from "./OptionsStep.svelte";
+  import SourceStep from "./SourceStep.svelte";
+  import StepIndicator from "./StepIndicator.svelte";
   import { categoryLabel } from "./categories";
+  import {
+    FIRST_STEP,
+    LAST_STEP,
+    STEPS,
+    errorsForSteps,
+    invalidSteps,
+    stepErrors,
+    stepIndex,
+    type RuleStep,
+  } from "./ruleSteps";
+  import { focusFirstInvalid, focusStepHeading } from "./stepFocus";
   import {
     AUTO_KIND,
     KINDS,
@@ -23,21 +33,27 @@
     draftFromDestination,
     emptyDestinationDraft,
     hasErrors,
-    isFolderKind,
     toLocationOptions,
     validateRuleForm,
     type ContentKind,
     type DestinationDraft,
+    type DestinationMode,
     type LocationOption,
     type RuleForm,
-    type RuleFormErrors,
   } from "./ruleUi";
 
   const hasRoot = $derived(Boolean(appState.config?.rootPath));
 
   let form = $state<RuleForm>(blankForm("local"));
-  let errors = $state<RuleFormErrors>({ byDestination: {} });
-  let showErrors = $state(false);
+  let step = $state<RuleStep>(FIRST_STEP);
+  /** Index of the furthest step the user has reached; a new rule can only jump back to those. */
+  let furthestStep = $state(0);
+  /** Steps whose Next/Save failed: their errors show and update live. */
+  let attemptedSteps = $state<RuleStep[]>([]);
+  /** True once the user changed something; automatic detection does not count. */
+  let dirty = $state(false);
+  let confirmingDiscard = $state(false);
+  let editorEl = $state<HTMLElement>();
   let locations = $state<LocationOption[]>([]);
   let categories = $state<rules.Category[]>([]);
   let categoryTouched = false;
@@ -50,10 +66,9 @@
 
   const isEdit = $derived(Boolean(appState.ruleEditor.rule?.id));
   const title = $derived(isEdit ? t("rules.editor.title_edit") : t("rules.editor.title_new"));
-  const scopeOptions = $derived([
-    { value: "repo", label: t("rules.scope.repo") },
-    { value: "local", label: t("rules.scope.local") },
-  ]);
+  const errors = $derived(errorsForSteps(validateRuleForm(form, hasRoot), attemptedSteps));
+  const stepPosition = $derived(stepIndex(step));
+  const canSaveHere = $derived(isEdit || step === LAST_STEP);
   const categoryOptions = $derived([
     { value: "uncategorized", label: t("rules.categories.uncategorized") },
     ...categories
@@ -70,7 +85,6 @@
       ? [{ value: form.categoryId, label: form.categoryId }]
       : []),
   ]);
-  const kindOptions = $derived(KINDS.map((k) => ({ value: k, label: t(`rules.kind.${k}`) })));
 
   function blankForm(scope: RuleScope): RuleForm {
     return {
@@ -114,8 +128,11 @@
         : { ...blankForm(editor.scope), source: editor.presetSource };
       if (initial.source?.origin === "subscription" && !editor.rule) initial.scope = "local";
       form = initial;
-      errors = { byDestination: {} };
-      showErrors = false;
+      step = FIRST_STEP;
+      furthestStep = 0;
+      attemptedSteps = [];
+      dirty = false;
+      confirmingDiscard = false;
       detectedKind = "";
       categoryTouched = Boolean(editor.rule);
       detectionVersion++;
@@ -124,11 +141,6 @@
       void loadLocations();
       if (form.source) void detectSource(form.source, !editor.rule);
     });
-  });
-
-  // Live validation once the user tried to save.
-  $effect(() => {
-    if (showErrors) errors = validateRuleForm(form, hasRoot);
   });
 
   async function loadCategories() {
@@ -188,6 +200,7 @@
   }
 
   async function handleSourceChange(source: rules.Source) {
+    dirty = true;
     form.source = source;
     if (source.origin === "local" || source.origin === "subscription") form.scope = "local";
     await detectSource(source, true);
@@ -217,6 +230,7 @@
   }
 
   function handleLocation(key: string, alias: string) {
+    dirty = true;
     updateDraft(key, { location: alias, touched: false });
     void suggestFor(key, alias);
   }
@@ -227,26 +241,101 @@
   }
 
   function handleDraftChange(key: string, patch: Partial<DestinationDraft>) {
+    dirty = true;
     const editsPlacement = "path" in patch || "mode" in patch || "transform" in patch;
     updateDraft(key, editsPlacement ? { ...patch, touched: true } : patch);
   }
 
   function addDestination() {
+    dirty = true;
     form.destinations = [...form.destinations, emptyDestinationDraft()];
   }
 
   function removeDestination(key: string) {
+    dirty = true;
     form.destinations = form.destinations.filter((d) => d.key !== key);
   }
 
+  /** Applies a user edit and remembers that there is something to lose. */
+  function edit(apply: () => void) {
+    dirty = true;
+    apply();
+  }
+
+  function handleScope(scope: RuleScope) {
+    edit(() => {
+      form.scope = scope;
+      const localOnly = categories.some(
+        (category) =>
+          category.id === form.categoryId &&
+          category.scope === "local" &&
+          !["skill", "mcp", "instructions"].includes(category.id)
+      );
+      if (scope === "repo" && localOnly) form.categoryId = "uncategorized";
+    });
+  }
+
+  function handleKind(kind: string) {
+    edit(() => {
+      form.kind = kind as ContentKind;
+      if (form.source && !categoryTouched) void detectSource(form.source, false);
+    });
+  }
+
   function close() {
+    confirmingDiscard = false;
+    dirty = false;
     appState.closeRuleEditor();
   }
 
+  /** Escape, the X and the backdrop all land here: ask first when there are unsaved changes. */
+  function requestClose() {
+    if (saving) return;
+    if (dirty) confirmingDiscard = true;
+    else close();
+  }
+
+  const panel = (target: RuleStep) => editorEl?.querySelector(`[data-step="${target}"]`);
+
+  async function goTo(target: RuleStep, focus: "heading" | "invalid" = "heading") {
+    step = target;
+    furthestStep = Math.max(furthestStep, stepIndex(target));
+    await tick();
+    if (focus === "invalid" && focusFirstInvalid(panel(target))) return;
+    focusStepHeading(editorEl, target);
+  }
+
+  function reachable(target: RuleStep): boolean {
+    return isEdit || stepIndex(target) <= furthestStep;
+  }
+
+  function markAttempted(steps: RuleStep[]) {
+    attemptedSteps = [...new Set([...attemptedSteps, ...steps])];
+  }
+
+  function back() {
+    void goTo(STEPS[stepPosition - 1]);
+  }
+
+  /** Next validates only its own step and stops on the first invalid field. */
+  async function next() {
+    if (hasErrors(stepErrors(validateRuleForm(form, hasRoot), step))) {
+      markAttempted([step]);
+      await tick();
+      focusFirstInvalid(panel(step));
+      return;
+    }
+    await goTo(STEPS[stepPosition + 1]);
+  }
+
   async function save() {
-    showErrors = true;
-    errors = validateRuleForm(form, hasRoot);
-    if (hasErrors(errors) || saving) return;
+    if (saving) return;
+    const invalid = invalidSteps(validateRuleForm(form, hasRoot));
+    if (invalid.length > 0) {
+      markAttempted(invalid);
+      await goTo(invalid.includes(step) ? step : invalid[0], "invalid");
+      return;
+    }
     saving = true;
     try {
       await api.saveRule(buildRulePayload(form), form.scope);
@@ -259,271 +348,188 @@
       saving = false;
     }
   }
+
+  function submit() {
+    if (step === LAST_STEP) void save();
+    else void next();
+  }
 </script>
 
-<Modal open={appState.ruleEditor.open} size="lg" {title} onclose={close}>
+<Modal open={appState.ruleEditor.open} size="lg" {title} onclose={requestClose}>
   <form
     class="editor"
+    bind:this={editorEl}
     onsubmit={(e) => {
       e.preventDefault();
-      void save();
+      submit();
     }}
   >
-    <div class="row">
-      <div class="grow">
-        <Input
-          label={t("rules.editor.name_label")}
-          value={form.name}
-          placeholder={t("rules.editor.name_placeholder")}
-          oninput={(name) => (form.name = name)}
-        />
-        {#if errors.name}<p class="error">{t(errors.name)}</p>{/if}
-      </div>
-      <div class="enabled">
-        <Switch
-          checked={form.enabled}
-          label={t("rules.editor.enabled_label")}
-          onchange={(enabled) => (form.enabled = enabled)}
-        />
-      </div>
+    <StepIndicator current={step} {reachable} onselect={(target) => void goTo(target)} />
+
+    <div class="panels">
+      {#each STEPS as id (id)}
+        <section class="step" data-step={id} hidden={id !== step}>
+          <header class="step-head">
+            <h3 class="step-title" tabindex="-1" data-step-heading>
+              {t("rules.editor.step_heading", {
+                current: stepIndex(id) + 1,
+                total: STEPS.length,
+                title: t(`rules.editor.steps.${id}.title`),
+              })}
+            </h3>
+            <p class="step-hint">{t(`rules.editor.steps.${id}.hint`)}</p>
+          </header>
+
+          {#if id === "source"}
+            <SourceStep
+              source={form.source}
+              {hasRoot}
+              sourceIsDir={form.sourceIsDir}
+              kind={form.kind}
+              {detectedKind}
+              excludeText={form.excludeText}
+              error={errors.source}
+              onsource={handleSourceChange}
+              onkind={handleKind}
+              onexclude={(text) => edit(() => (form.excludeText = text))}
+            />
+          {:else if id === "destination"}
+            <DestinationStep
+              destinations={form.destinations}
+              {locations}
+              byDestination={errors.byDestination}
+              error={errors.destinations}
+              sourceIsDir={form.sourceIsDir}
+              {suggestingKeys}
+              onadd={addDestination}
+              onremove={removeDestination}
+              onchange={handleDraftChange}
+              onlocation={handleLocation}
+              onlocationcreated={handleLocationCreated}
+            />
+          {:else}
+            <OptionsStep
+              name={form.name}
+              enabled={form.enabled}
+              scope={form.scope}
+              categoryId={form.categoryId}
+              {categoryOptions}
+              source={form.source}
+              sourceIsDir={form.sourceIsDir}
+              destinations={form.destinations}
+              nameError={errors.name}
+              scopeError={errors.scope}
+              onname={(name) => edit(() => (form.name = name))}
+              onenabled={(enabled) => edit(() => (form.enabled = enabled))}
+              onscope={handleScope}
+              oncategory={(categoryId) => edit(() => (form.categoryId = categoryId))}
+              oncategorychoose={() => (categoryTouched = true)}
+              ondirection={(key, mode: DestinationMode) => handleDraftChange(key, { mode })}
+            />
+          {/if}
+        </section>
+      {/each}
     </div>
 
-    <section class="section">
-      <SegmentedControl
-        label={t("rules.editor.scope_label")}
-        options={scopeOptions}
-        value={form.scope}
-        size="sm"
-        onchange={(scope) => {
-          form.scope = scope as RuleScope;
-          if (
-            scope === "repo" &&
-            categories.some(
-              (category) =>
-                category.id === form.categoryId &&
-                category.scope === "local" &&
-                !["skill", "mcp", "instructions"].includes(category.id)
-            )
-          )
-            form.categoryId = "uncategorized";
-        }}
-      />
-      <p class="hint">
-        {form.scope === "repo" ? t("rules.scope.repo_hint") : t("rules.scope.local_hint")}
-      </p>
-      {#if errors.scope}<p class="error">{t(errors.scope)}</p>{/if}
-    </section>
-
-    <Select
-      label={t("rules.editor.category_label")}
-      value={form.categoryId}
-      options={categoryOptions}
-      onchoose={() => (categoryTouched = true)}
-      onchange={(categoryId) => (form.categoryId = categoryId)}
-    />
-
-    <section class="section">
-      <h3 class="section-title">{t("rules.editor.source_title")}</h3>
-      <SourcePicker
-        value={form.source}
-        {hasRoot}
-        sourceIsFolder={form.sourceIsDir}
-        onchange={handleSourceChange}
-      />
-      {#if errors.source}<p class="error">{t(errors.source)}</p>{/if}
-      {#if form.source}
-        {@const detectedLabel = detectedKind
-          ? t("rules.editor.detected_kind", { kind: t(`rules.kind.${detectedKind}`) })
-          : t("rules.editor.not_detected")}
-        <div class="detected">
-          <div class="kind-select">
-            <Select
-              label={t("rules.editor.kind_label")}
-              value={form.kind}
-              options={kindOptions}
-              onchange={(kind) => {
-                form.kind = kind;
-                if (form.source && !categoryTouched) void detectSource(form.source, false);
-              }}
-            />
-          </div>
-          <span
-            class="detect-icon"
-            class:ok={Boolean(detectedKind)}
-            title={detectedLabel}
-            role="img"
-            aria-label={detectedLabel}
-          >
-            {#if detectedKind}
-              <CheckCheck size={18} />
-            {:else}
-              <CircleHelp size={18} />
-            {/if}
-          </span>
-        </div>
-      {/if}
-      {#if form.sourceIsDir || isFolderKind(form.kind)}
-        <label class="field-label" for="rule-exclude">{t("rules.editor.exclude_label")}</label>
-        <textarea
-          id="rule-exclude"
-          class="exclude"
-          rows="3"
-          placeholder={t("rules.editor.exclude_placeholder")}
-          value={form.excludeText}
-          oninput={(e) => (form.excludeText = (e.target as HTMLTextAreaElement).value)}></textarea>
-        <p class="hint">{t("rules.editor.exclude_hint")}</p>
-      {/if}
-    </section>
-
-    <section class="section">
-      <div class="section-head">
-        <h3 class="section-title">{t("rules.editor.destinations_title")}</h3>
-        <Button variant="ghost" size="sm" onclick={addDestination}>
-          <Plus size={14} />
-          <span>{t("rules.editor.add_destination")}</span>
-        </Button>
-      </div>
-      <p class="hint">{t("rules.editor.destinations_hint")}</p>
-      {#if errors.destinations}<p class="error">{t(errors.destinations)}</p>{/if}
-      <div class="destinations">
-        {#each form.destinations as draft, index (draft.key)}
-          <DestinationEditor
-            {draft}
-            {index}
-            {locations}
-            errors={errors.byDestination[draft.key]}
-            sourceIsDir={form.sourceIsDir}
-            suggesting={suggestingKeys.includes(draft.key)}
-            onchange={(patch) => handleDraftChange(draft.key, patch)}
-            onlocation={(alias) => handleLocation(draft.key, alias)}
-            onlocationcreated={(alias) => handleLocationCreated(draft.key, alias)}
-            onremove={() => removeDestination(draft.key)}
-          />
-        {/each}
-      </div>
-    </section>
-
     <footer class="editor-footer">
-      <Button variant="ghost" size="sm" onclick={close}>{t("common.cancel")}</Button>
-      <Button variant="primary" size="sm" type="submit" loading={saving}>
-        {t("rules.editor.save")}
-      </Button>
+      <Button variant="ghost" size="sm" onclick={requestClose}>{t("common.cancel")}</Button>
+      <div class="footer-actions">
+        {#if stepPosition > 0}
+          <Button variant="secondary" size="sm" onclick={back}>
+            <ChevronLeft size={14} />
+            <span>{t("rules.editor.back")}</span>
+          </Button>
+        {/if}
+        {#if step !== LAST_STEP}
+          <Button
+            variant={canSaveHere ? "secondary" : "primary"}
+            size="sm"
+            onclick={() => void next()}
+          >
+            <span>{t("rules.editor.next")}</span>
+            <ChevronRight size={14} />
+          </Button>
+        {/if}
+        {#if canSaveHere}
+          <Button variant="primary" size="sm" onclick={() => void save()} loading={saving}>
+            {t("rules.editor.save")}
+          </Button>
+        {/if}
+      </div>
     </footer>
   </form>
 </Modal>
+
+<DiscardChangesDialog
+  open={confirmingDiscard && appState.ruleEditor.open}
+  onkeep={() => (confirmingDiscard = false)}
+  onconfirm={close}
+/>
 
 <style>
   .editor {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-4);
+    height: 100%;
+    min-height: 0;
   }
 
-  .row {
+  .panels {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    /* keeps focus rings and sunken shadows of the fields from being clipped */
+    padding: var(--space-1);
+  }
+
+  .step {
     display: flex;
-    align-items: flex-end;
+    flex-direction: column;
     gap: var(--space-4);
   }
 
-  .grow {
-    flex: 1;
-    min-width: 0;
+  .step[hidden] {
+    display: none;
   }
 
-  .enabled {
-    padding-bottom: var(--space-2);
-  }
-
-  .section {
+  .step-head {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
 
-  .section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .section-title {
+  .step-title {
     margin: 0;
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
     font-weight: var(--weight-semibold);
     color: var(--ink);
   }
 
-  .hint {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-  }
-
-  .error {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--dot-conflict);
-  }
-
-  .detected {
-    display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-
-  .kind-select {
-    width: 240px;
-  }
-
-  .detect-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    color: var(--dot-up);
-    cursor: help;
-  }
-
-  .detect-icon.ok {
-    color: var(--dot-ok);
-  }
-
-  .field-label {
-    font-size: var(--text-xs);
-    font-weight: var(--weight-medium);
-    color: var(--text-muted);
-  }
-
-  .exclude {
-    resize: vertical;
-    padding: var(--space-2) var(--space-3);
-    border: none;
-    border-radius: var(--radius-md);
-    background-color: var(--surface-sunken);
-    box-shadow: var(--sunken);
-    color: var(--ink);
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
+  .step-title:focus-visible {
     outline: none;
-  }
-
-  .exclude:focus-visible {
     box-shadow: var(--focus-ring);
+    border-radius: var(--radius-xs);
   }
 
-  .destinations {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
+  .step-hint {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
   }
 
   .editor-footer {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--space-2);
-    padding-top: var(--space-2);
+    padding-top: var(--space-3);
     border-top: 1px solid var(--hairline);
+  }
+
+  .footer-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>
