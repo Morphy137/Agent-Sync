@@ -6,6 +6,8 @@
   import Button from "./Button.svelte";
   import Spinner from "./Spinner.svelte";
 
+  const CRLF = String.fromCharCode(13, 10);
+
   interface Props {
     open: boolean;
     title?: string;
@@ -86,8 +88,13 @@
         {/if}
       </div>
       {#if summary?.identical}
-        <p class="diff-state">{t("diff.identical")}</p>
+        <p class="diff-state">
+          {t(diff.left === diff.right ? "diff.identical" : "diff.line_endings_only")}
+        </p>
       {:else if summary}
+        {#if diff.left.includes(CRLF) || diff.right.includes(CRLF)}
+          <p class="diff-notice">{t("diff.line_endings_normalized")}</p>
+        {/if}
         <div class="diff-table" role="table">
           {#each summary.rows as row, index (index)}
             <div class="diff-row row-{row.kind}" role="row">
@@ -96,7 +103,9 @@
               <span class="marker" role="cell" aria-hidden="true">
                 {row.kind === "added" ? "+" : row.kind === "removed" ? "-" : ""}
               </span>
-              <span class="line-text" role="cell">{row.text}</span>
+              <span class="line-text" role="cell">{row.text}{#if row.noFinalNewline}
+                  <span class="diff-notice eof-notice">{t("diff.no_final_newline")}</span>
+                {/if}</span>
             </div>
           {/each}
         </div>
@@ -212,6 +221,12 @@
     word-break: break-word;
     color: var(--ink);
     padding-right: var(--space-3);
+  }
+
+  .eof-notice {
+    display: block;
+    font-style: italic;
+    user-select: none;
   }
 
   .edit-label {
