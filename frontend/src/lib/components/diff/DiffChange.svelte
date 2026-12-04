@@ -1,59 +1,98 @@
 <script lang="ts">
   import { t } from "../../i18n";
   import { chunkRows, type ChangeSegment } from "../../diff/blocks";
-  import { shortName, sideName } from "../../diff/sides";
+  import { splitRows, unifiedRows } from "../../diff/rows";
+  import { inSentence, shortName } from "../../diff/sides";
   import type { FileDiff, Side } from "../../diff/types";
-  import SegmentedControl from "../SegmentedControl.svelte";
   import DiffLine from "./DiffLine.svelte";
+  import DiffPickButton from "./DiffPickButton.svelte";
+  import DiffSplitRow from "./DiffSplitRow.svelte";
 
   interface Props {
     diff: FileDiff;
     segment: ChangeSegment;
     total: number;
-    /** The side of this block that the selected option keeps. */
-    kept: Side;
+    unified: boolean;
+    srLabels: Record<Side, string>;
+    /** Kept side of this block, once the user decided. */
+    kept?: Side;
     /** Set when the user may choose the version of each block. */
     onpick?: (side: Side) => void;
+    disabled?: boolean;
   }
 
   const CHUNK_ROWS = 200;
   const SIDES: Side[] = ["left", "right"];
 
-  let { diff, segment, total, kept, onpick }: Props = $props();
+  let { diff, segment, total, unified, srLabels, kept, onpick, disabled = false }: Props = $props();
 
   const title = $derived(t("diff.change_position", { position: segment.index + 1, total }));
+  const label = $derived(
+    kept ? t("diff.block.keeps", { title, owner: inSentence(diff, kept, "poss") }) : title
+  );
+
+  function pickLabel(side: Side): string {
+    return t("diff.block.label", {
+      owner: inSentence(diff, side, "poss"),
+      position: segment.index + 1,
+    });
+  }
 </script>
 
-<div class="change" role="group" aria-label={title} tabindex="-1" data-change={segment.index}>
-  <div class="change-bar">
-    <span class="change-title">{title}</span>
-    {#if onpick}
-      <div class="pick">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t("diff.pick_label", { position: segment.index + 1 })}
-          options={SIDES.map((side) => ({ value: side, label: shortName(diff, side) }))}
-          value={kept}
-          onchange={(value) => onpick(value as Side)}
-        />
-      </div>
-    {/if}
-  </div>
-  <div class="columns">
-    {#each SIDES as side (side)}
-      <div class="column column-{side}" role="group" aria-label={sideName(diff, side)}>
-        {#each chunkRows(segment[side], CHUNK_ROWS) as chunk, chunkIndex (chunkIndex)}
-          <div class="chunk" style="--rows: {chunk.length}">
-            {#each chunk as row (row.oldLine ?? row.newLine)}
-              <DiffLine {row} {side} effect={side === kept ? "added" : "removed"} />
-            {/each}
-          </div>
-        {:else}
-          <p class="no-lines">{t("diff.no_lines_here")}</p>
+{#snippet pick(side: Side, visible: string)}
+  {#if onpick}
+    <DiffPickButton
+      {side}
+      label={visible}
+      ariaLabel={pickLabel(side)}
+      pressed={kept === side}
+      {disabled}
+      onclick={() => onpick(side)}
+    />
+  {/if}
+{/snippet}
+
+<div class="change" role="group" aria-label={label} tabindex="-1" data-change={segment.index}>
+  {#if unified}
+    <div class="bar">
+      <span class="title">{title}</span>
+      <span class="picks">
+        {#each SIDES as side (side)}
+          {@render pick(side, t("diff.block.use_named", { name: shortName(diff, side) }))}
+        {/each}
+      </span>
+    </div>
+    {#each chunkRows(unifiedRows(segment), CHUNK_ROWS) as chunk, chunkIndex (chunkIndex)}
+      <div class="chunk" style="--rows: {chunk.length}">
+        {#each chunk as entry (`${entry.side}-${entry.row.oldLine ?? entry.row.newLine}`)}
+          <DiffLine
+            row={entry.row}
+            numbers={entry.side === "left" ? [entry.row.oldLine, null] : [null, entry.row.newLine]}
+            kind={entry.side === "left" ? "removed" : "added"}
+            words={entry.words}
+            srLabel={srLabels[entry.side]}
+            chosen={kept === entry.side}
+            discarded={kept !== undefined && kept !== entry.side}
+          />
         {/each}
       </div>
     {/each}
-  </div>
+  {:else}
+    <div class="bar split">
+      <span class="cell">
+        <span class="title">{title}</span>
+        {@render pick("left", t("diff.block.use_this"))}
+      </span>
+      <span class="cell">{@render pick("right", t("diff.block.use_this"))}</span>
+    </div>
+    {#each chunkRows(splitRows(segment), CHUNK_ROWS) as chunk, chunkIndex (chunkIndex)}
+      <div class="chunk" style="--rows: {chunk.length}">
+        {#each chunk as pair, rowIndex (rowIndex)}
+          <DiffSplitRow {pair} {srLabels} {kept} />
+        {/each}
+      </div>
+    {/each}
+  {/if}
 </div>
 
 <style>
@@ -63,58 +102,55 @@
     outline: none;
   }
 
-  .change:focus {
+  .change:focus-visible {
     box-shadow: inset 3px 0 0 var(--accent);
   }
 
-  .change-bar {
+  .bar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
-    min-height: 36px;
+    min-height: 38px;
     padding: var(--space-1) var(--space-3);
     background-color: var(--surface-hover);
     font-family: var(--font-sans);
   }
 
-  .change-title {
+  .bar.split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .cell {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-1) var(--space-3);
+  }
+
+  .cell + .cell {
+    border-left: 1px solid var(--border);
+  }
+
+  .title {
+    margin-right: auto;
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     color: var(--ink);
+    white-space: nowrap;
   }
 
-  .pick {
-    width: 240px;
-    max-width: 100%;
-  }
-
-  .columns {
-    display: grid;
-    grid-template-columns: var(--diff-columns);
-  }
-
-  .column {
-    min-width: 0;
-  }
-
-  .column-right {
-    border-left: var(--diff-divider);
+  .picks {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
   }
 
   .chunk {
     content-visibility: auto;
-    contain-intrinsic-size: auto none auto calc(var(--rows) * 20px);
-  }
-
-  .no-lines {
-    margin: 0;
-    padding: 2px var(--space-3);
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    font-style: italic;
-    color: var(--text-muted);
-    user-select: none;
+    contain-intrinsic-size: auto none auto calc(var(--rows) * var(--diff-row));
   }
 </style>

@@ -34,7 +34,12 @@ const (
 const (
 	ResolutionKeepRepo  = "keep_repo"
 	ResolutionKeepLocal = "keep_local"
+	// ResolutionMerge keeps a version combined from both sides, given in ConflictResolution.Content.
+	ResolutionMerge = "merge"
 )
+
+// upstreamRev names the remote branch that the conflicting changes come from.
+const upstreamRev = "@{u}"
 
 // Conflict reasons.
 const (
@@ -50,7 +55,13 @@ type ConflictItem struct {
 // ConflictResolution represents the user's decision for a conflicted repository file.
 type ConflictResolution struct {
 	Path       string `json:"path"`
-	Resolution string `json:"resolution"` // "keep_repo" or "keep_local"
+	Resolution string `json:"resolution"` // "keep_repo", "keep_local" or "merge"
+	// Content is the merged text, for "merge".
+	Content string `json:"content,omitempty"`
+	// ExpectedLocalHash and ExpectedRepoHash are the SHA-256 of the two versions the decision was
+	// made on (empty hash for a missing file). When set, the sync stops if either changed since.
+	ExpectedLocalHash *string `json:"expectedLocalHash,omitempty"`
+	ExpectedRepoHash  *string `json:"expectedRepoHash,omitempty"`
 }
 
 // SyncPlan holds the calculated sync operations without side-effects.
@@ -290,6 +301,10 @@ func (o *Orchestrator) ExecuteSyncAfterFetch(cfg *config.Config, st *state.State
 	if err != nil {
 		return nil, err
 	}
+	merged := mergedContents(resolutions, keepLocalSet)
+	if err := checkExpectedVersions(cfg.RootPath, resolutions); err != nil {
+		return nil, err
+	}
 
 	isRepo := gitops.IsRepo(cfg.RootPath)
 	var runner *gitops.GitRunner
@@ -327,7 +342,7 @@ func (o *Orchestrator) ExecuteSyncAfterFetch(cfg *config.Config, st *state.State
 	// Local versions kept over incoming changes are set aside while pulling and re-applied after.
 	var keptLocal []keptEdit
 	if isRepo && runner != nil && len(keepLocalSet) > 0 {
-		keptLocal, err = setAsideLocalEdits(cfg, runner, plan.CommitPreview, keepLocalSet, result)
+		keptLocal, err = setAsideLocalEdits(cfg, runner, plan.CommitPreview, keepLocalSet, merged, result)
 		if err != nil {
 			return nil, err
 		}
@@ -397,7 +412,7 @@ func conflictDecisions(conflicts []ConflictItem, resolutions []ConflictResolutio
 		switch res {
 		case ResolutionKeepRepo:
 			keepRepoSet[conflict.Path] = true
-		case ResolutionKeepLocal:
+		case ResolutionKeepLocal, ResolutionMerge:
 			keepLocalSet[conflict.Path] = true
 		default:
 			return nil, nil, apperr.New(apperr.UnresolvedConflicts).WithParam("file", conflict.Path)
@@ -467,9 +482,59 @@ type keptEdit struct {
 	content []byte
 }
 
+// mergedContents returns the merged text of every conflict resolved with ResolutionMerge.
+func mergedContents(resolutions []ConflictResolution, keepLocalSet map[string]bool) map[string][]byte {
+	merged := make(map[string][]byte)
+	for _, r := range resolutions {
+		if r.Resolution == ResolutionMerge && keepLocalSet[r.Path] {
+			merged[r.Path] = []byte(r.Content)
+		}
+	}
+	return merged
+}
+
+// checkExpectedVersions stops the sync when a version a decision was made on has changed since: the
+// local file, or the incoming one from the remote branch.
+func checkExpectedVersions(rootPath string, resolutions []ConflictResolution) error {
+	for _, r := range resolutions {
+		if r.ExpectedLocalHash == nil && r.ExpectedRepoHash == nil {
+			continue
+		}
+		if r.ExpectedLocalHash != nil {
+			local, err := os.ReadFile(filepath.Join(rootPath, filepath.FromSlash(r.Path)))
+			if err != nil && !os.IsNotExist(err) {
+				return apperr.Wrap(apperr.WriteFailed, err).WithParam("path", r.Path)
+			}
+			if versionHash(local, err == nil) != *r.ExpectedLocalHash {
+				return apperr.New(apperr.FileChanged).WithParam("path", r.Path)
+			}
+		}
+		if r.ExpectedRepoHash != nil {
+			incoming, exists, err := gitops.NewRunner(rootPath).ShowFile(upstreamRev, r.Path)
+			if err != nil {
+				return err
+			}
+			if versionHash(incoming, exists) != *r.ExpectedRepoHash {
+				return apperr.New(apperr.FileChanged).WithParam("path", r.Path)
+			}
+		}
+	}
+	return nil
+}
+
+// versionHash is the SHA-256 of a version's content, or empty when the file does not exist.
+func versionHash(content []byte, exists bool) string {
+	if !exists {
+		return ""
+	}
+	sum := sha256.Sum256(content)
+	return hex.EncodeToString(sum[:])
+}
+
 // setAsideLocalEdits backs up the local versions the user chose to keep over incoming changes and
-// reverts them in the worktree so the pull cannot collide with them. commitKeptEdits puts them back.
-func setAsideLocalEdits(cfg *config.Config, runner *gitops.GitRunner, pending []string, keepLocalSet map[string]bool, result *SyncResult) ([]keptEdit, error) {
+// reverts them in the worktree so the pull cannot collide with them. commitKeptEdits puts them back,
+// with the merged text instead of the local one where the user combined both versions.
+func setAsideLocalEdits(cfg *config.Config, runner *gitops.GitRunner, pending []string, keepLocalSet map[string]bool, merged map[string][]byte, result *SyncResult) ([]keptEdit, error) {
 	var paths []string
 	for _, path := range pending {
 		if keepLocalSet[path] {
@@ -487,6 +552,10 @@ func setAsideLocalEdits(cfg *config.Config, runner *gitops.GitRunner, pending []
 
 	kept := make([]keptEdit, 0, len(paths))
 	for _, path := range paths {
+		if content, ok := merged[path]; ok {
+			kept = append(kept, keptEdit{path: path, content: content})
+			continue
+		}
 		content, err := os.ReadFile(filepath.Join(cfg.RootPath, filepath.FromSlash(path)))
 		if err != nil && !os.IsNotExist(err) {
 			return nil, apperr.Wrap(apperr.WriteFailed, err)

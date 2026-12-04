@@ -1,18 +1,18 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { t } from "../../i18n";
-  import { buildSegments, mergeBlocks } from "../../diff/blocks";
-  import { buildLineDiff } from "../../diff/lineDiff";
+  import { buildSegments, mergeBlocks, type ChangeSegment } from "../../diff/blocks";
   import {
-    changeSummary,
-    lineChangeText,
-    mergeLabel,
-    otherSide,
-    sideInfo,
-    sideName,
-    suggestedSide,
-  } from "../../diff/sides";
-  import type { Choice, DiffMenuAction, FileDiff, Side } from "../../diff/types";
+    decisionSummary,
+    initialPicks,
+    pickBlock,
+    pickWhole,
+    resolveChoice,
+  } from "../../diff/decision";
+  import { buildLineDiff } from "../../diff/lineDiff";
+  import { hereSide, mapSide, swapSides } from "../../diff/orient";
+  import { changeSummary, mergeLabel, outcomeLabel, versionLabel } from "../../diff/sides";
+  import type { DiffMenuAction, FileDiff, Side } from "../../diff/types";
   import DiffBody from "./DiffBody.svelte";
   import DiffDecision from "./DiffDecision.svelte";
   import DiffEditor from "./DiffEditor.svelte";
@@ -35,86 +35,90 @@
 
   const CRLF = "\r\n";
   const SIDES: Side[] = ["left", "right"];
+  /** Below this width two code columns are unreadable, so the view switches to one column. */
+  const NARROW_WIDTH = 600;
+  /** Below this width the two version headers no longer fit side by side. */
+  const STACK_HEADERS_WIDTH = 420;
 
   let { diff, choices, inPlace, mergeTargets, note, menu, busy, onkeep, onmerge, onclose }: Props =
     $props();
 
-  // DiffModal recreates this component for every comparison, so the starting choice never goes stale.
-  let choice = $state<Choice>(untrack(() => suggestedSide(diff, choices)));
-  let picks = $state<Side[]>([]);
+  // Like code editors: the version here now on the left, the other one on the right. DiffModal
+  // recreates this component for every comparison, so these never go stale.
+  const swapped = untrack(() => hereSide(diff, inPlace) === "right");
+  const view = untrack(() => (swapped ? swapSides(diff) : diff));
+  const toView = (side: Side) => mapSide(side, swapped);
+  const allowed = $derived(choices.map(toView));
+  const viewInPlace = $derived(inPlace && toView(inPlace));
+  const targets = $derived(mergeTargets.map(toView));
+
+  const lineDiff = view.binary ? null : buildLineDiff(view.left, view.right);
+  const segments = lineDiff ? buildSegments(lineDiff.rows) : [];
+  const changes = segments.filter((segment): segment is ChangeSegment => segment.kind === "change");
+
+  let picks = $state(initialPicks(changes.length));
   let editing = $state(false);
-  let stacked = $state(false);
+  let userUnified = $state(false);
+  let width = $state(NARROW_WIDTH);
   let current = $state(-1);
   let body = $state<HTMLElement>();
+  let root = $state<HTMLElement>();
 
-  const summary = $derived(diff.binary ? null : buildLineDiff(diff.left, diff.right));
-  const segments = $derived(summary ? buildSegments(summary.rows) : []);
-  const changes = $derived(segments.filter((segment) => segment.kind === "change"));
-  const canMerge = $derived(
-    Boolean(onmerge) && diff.leftSide.exists && diff.rightSide.exists && changes.length > 0
-  );
-  const merged = $derived(
-    choice === "merge" ? mergeBlocks(diff.left, diff.right, segments, keptOf) : diff[choice]
-  );
-  const preview = $derived.by(() => {
-    if (choices.length === 0 || !summary) return [];
-    if (choice === inPlace) {
-      return [
-        t("diff.preview.in_file", { name: sideName(diff, choice), text: t("diff.preview.kept") }),
-      ];
-    }
-    return targetsOf(choice).map((side) =>
-      t("diff.preview.in_file", { name: sideName(diff, side), text: previewText(side) })
-    );
+  $effect(() => {
+    if (!root || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => (width = entry.contentRect.width));
+    observer.observe(root);
+    return () => observer.disconnect();
   });
 
-  function keptOf(index: number): Side {
-    return choice === "merge" ? (picks[index] ?? "left") : choice;
-  }
+  const narrow = $derived(width < NARROW_WIDTH);
+  const unified = $derived(narrow || userUnified);
+  const choice = $derived(resolveChoice(picks));
+  const decidable = $derived(choices.length > 0);
+  const canMerge = $derived(
+    decidable &&
+      Boolean(onmerge) &&
+      view.leftSide.exists &&
+      view.rightSide.exists &&
+      changes.length > 0
+  );
+  const keptOf = (index: number) => picks.blocks[index] ?? "left";
+  const merged = $derived(
+    choice === "merge"
+      ? mergeBlocks(view.left, view.right, segments, keptOf)
+      : view[choice ?? "left"]
+  );
+  const summary = $derived(
+    decidable
+      ? decisionSummary({
+          diff: view,
+          choice,
+          changes,
+          keptOf,
+          inPlace: viewInPlace,
+          mergeTargets: targets,
+        })
+      : []
+  );
+  const applyLabel = $derived.by(() => {
+    if (choice === null || choice === viewInPlace) return undefined;
+    if (choice === "merge") return mergeLabel(view, targets);
+    return allowed.includes(choice) ? outcomeLabel(view, choice) : undefined;
+  });
 
-  function targetsOf(kind: Choice): Side[] {
-    return kind === "merge" ? mergeTargets : [otherSide(kind)];
-  }
-
-  function previewText(target: Side): string {
-    if (choice !== "merge") {
-      if (!sideInfo(diff, choice).exists) return t("diff.preview.deleted");
-      if (!sideInfo(diff, target).exists) return t("diff.preview.created");
-    }
-    let removed = 0;
-    let added = 0;
-    for (const change of changes) {
-      const kept = keptOf(change.index);
-      if (kept === target) continue;
-      removed += change[target].length;
-      added += change[kept].length;
-    }
-    return lineChangeText(removed, added);
-  }
-
-  function selectChoice(next: Choice) {
-    if (next === "merge" && choice !== "merge") {
-      const start = choice;
-      picks = changes.map(() => start);
-    }
-    choice = next;
-  }
-
-  function pickBlock(index: number, side: Side) {
-    selectChoice("merge");
-    picks[index] = side;
+  function canTake(side: Side): boolean {
+    return allowed.includes(side) || side === viewInPlace;
   }
 
   function apply() {
     if (choice === "merge") onmerge?.(merged);
-    else onkeep?.(choice);
+    else if (choice) onkeep?.(toView(choice));
   }
 
-  function jump(step: number) {
-    const next = current + step;
-    if (next < 0 || next >= changes.length) return;
-    current = next;
-    const block = body?.querySelector<HTMLElement>(`[data-change="${next}"]`);
+  function jumpTo(index: number) {
+    if (index < 0 || index >= changes.length) return;
+    current = index;
+    const block = body?.querySelector<HTMLElement>(`[data-change="${index}"]`);
     block?.scrollIntoView({ block: "start" });
     block?.focus({ preventScroll: true });
   }
@@ -124,71 +128,82 @@
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     event.preventDefault();
-    jump(step);
+    jumpTo(current + step);
   }
 </script>
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="review">
+<div class="review" bind:this={root}>
   {#if editing}
     <DiffEditor
       initial={merged}
-      saveLabel={mergeLabel(diff, mergeTargets)}
+      saveLabel={mergeLabel(view, targets)}
       {busy}
       onsave={(content) => onmerge?.(content)}
       oncancel={() => (editing = false)}
     />
   {:else}
-    <p class="summary">{changeSummary(diff)}</p>
-    <div class="headers">
-      {#each SIDES as side (side)}<DiffSideHeader {diff} {side} />{/each}
+    <p class="changed">{changeSummary(view)}</p>
+    <div class="headers" class:stacked={width < STACK_HEADERS_WIDTH}>
+      {#each SIDES as side (side)}
+        <DiffSideHeader
+          diff={view}
+          {side}
+          pick={decidable && canTake(side)
+            ? {
+                label: versionLabel(view, side),
+                pressed: choice === side,
+                disabled: busy,
+                onclick: () => (picks = pickWhole(picks, side)),
+              }
+            : undefined}
+        />
+      {/each}
     </div>
-    {#if diff.transform}<p class="notice">{t("diff.transform_notice")}</p>{/if}
-    {#if !summary}
+    {#if view.transform}<p class="notice">{t("diff.transform_notice")}</p>{/if}
+    {#if !lineDiff}
       <p class="state">{t("diff.binary")}</p>
-    {:else if summary.identical && diff.leftSide.exists === diff.rightSide.exists}
+    {:else if lineDiff.identical && view.leftSide.exists === view.rightSide.exists}
       <p class="state">
-        {t(diff.left === diff.right ? "diff.identical" : "diff.line_endings_only")}
+        {t(view.left === view.right ? "diff.identical" : "diff.line_endings_only")}
       </p>
-    {:else if summary.identical}
+    {:else if lineDiff.identical}
       <p class="state">{t("diff.missing_vs_empty")}</p>
     {:else}
       <div class="tools">
-        <DiffLegend />
+        <DiffLegend diff={view} />
         <DiffToolbar
           changes={changes.length}
           {current}
-          {stacked}
-          onjump={jump}
-          onlayout={(value) => (stacked = value)}
+          {unified}
+          {narrow}
+          onjump={(step) => jumpTo(current + step)}
+          onlayout={(value) => (userUnified = value)}
         />
       </div>
       <DiffBody
-        {diff}
+        diff={view}
         {segments}
         changes={changes.length}
-        {stacked}
-        {keptOf}
-        onpick={canMerge ? pickBlock : undefined}
+        {unified}
+        {current}
+        {busy}
+        keptOf={(index) => (picks.decided ? keptOf(index) : undefined)}
+        onpick={canMerge ? (index, side) => (picks = pickBlock(picks, index, side)) : undefined}
+        onjump={jumpTo}
         bind:element={body}
       />
-      {#if diff.left.includes(CRLF) || diff.right.includes(CRLF)}
+      {#if view.left.includes(CRLF) || view.right.includes(CRLF)}
         <p class="notice">{t("diff.line_endings_normalized")}</p>
       {/if}
     {/if}
     <DiffDecision
-      {diff}
-      {choices}
-      {canMerge}
-      canApply={choices.length > 0 && choice !== inPlace}
-      {mergeTargets}
-      {choice}
-      {preview}
+      {summary}
       {note}
+      {applyLabel}
       {menu}
       {busy}
-      onchoice={selectChoice}
       onapply={apply}
       onedit={canMerge ? () => (editing = true) : undefined}
       {onclose}
@@ -201,7 +216,6 @@
     /* some light themes leave the muted color just under 4.5:1 on sunken surfaces */
     --text-muted: color-mix(in srgb, var(--ink) 78%, var(--surface));
 
-    container: diff / inline-size;
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
@@ -209,7 +223,7 @@
     gap: var(--space-2);
   }
 
-  .summary {
+  .changed {
     margin: 0;
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
@@ -220,6 +234,10 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
+  }
+
+  .headers.stacked {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .notice {
@@ -242,11 +260,5 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-4);
-  }
-
-  @container diff (max-width: 599px) {
-    .headers {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>

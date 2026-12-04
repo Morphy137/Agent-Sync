@@ -13,12 +13,8 @@
     "edit_cancel": "Volver a la comparación",
     "edit_label": "Contenido combinado",
     "body_label": "Diferencias",
-    "keep_question": "¿Qué versión quieres conservar?",
-    "choose_blocks": "Elegir por bloques",
-    "pick_label": "Versión que se conserva en el cambio {position}",
     "change_position": "Cambio {position} de {total}",
     "show_unchanged": "Mostrar {count} líneas sin cambios",
-    "no_lines_here": "Sin líneas aquí",
     "more_options": "Más opciones",
     "home_folder": "Carpeta personal",
     "role_with_name": "{role} · {name}",
@@ -42,39 +38,18 @@
       "server": "al servidor",
       "named": "a {name}"
     },
+    "poss": {
+      "repository": "del repositorio",
+      "this_pc": "de este PC",
+      "server": "del servidor",
+      "named": "de {name}"
+    },
     "outcome": {
       "replace": "Reemplazar el archivo {target} con el {source}",
       "create": "Copiar el archivo {source} {target}",
       "delete": "Eliminar el archivo {target}",
       "merge_both": "Guardar la combinación en los dos archivos",
       "merge_one": "Guardar la combinación {target}"
-    },
-    "preview": {
-      "in_file": "{name}: {text}",
-      "remove_one": "se quitará {count} línea",
-      "remove_other": "se quitarán {count} líneas",
-      "add_one": "se añadirá {count} línea",
-      "add_other": "se añadirán {count} líneas",
-      "and_add_one": "se añadirá {count}",
-      "and_add_other": "se añadirán {count}",
-      "remove_and_add": "{remove} y {add}",
-      "same_text": "el texto no cambiará",
-      "created": "se creará el archivo",
-      "deleted": "se eliminará el archivo",
-      "kept": "el archivo no cambiará"
-    },
-    "legend": {
-      "added": "Queda",
-      "removed": "Se quita"
-    },
-    "line": {
-      "added": "Queda:",
-      "removed": "Se quita:"
-    },
-    "layout": {
-      "label": "Disposición",
-      "split": "Lado a lado",
-      "stacked": "Una columna"
     },
     "nav": {
       "files": "Archivos",
@@ -109,6 +84,45 @@
       "both": "Las dos versiones cambiaron desde la última sincronización.",
       "none": "Ninguna versión cambió desde la última sincronización.",
       "unknown": "Estos archivos nunca se han sincronizado: no se sabe cuál cambió."
+    },
+    "version": {
+      "keep": "Conservar la versión {owner}",
+      "use": "Usar la versión {owner}",
+      "chosen": "Elegida"
+    },
+    "block": {
+      "use_this": "Usar esta",
+      "use_named": "Usar {name}",
+      "label": "Usar la versión {owner} en el cambio {position}",
+      "keeps": "{title}, se queda la versión {owner}"
+    },
+    "summary": {
+      "label": "Resultado",
+      "undecided": "Aún no has elegido: elige una versión sobre una columna o decide cambio por cambio.",
+      "stays": "El archivo {target_of} queda como está.",
+      "gets_one": "El archivo {target_of} recibirá {count} cambio {source}.",
+      "gets_other": "El archivo {target_of} recibirá {count} cambios {source}.",
+      "deleted": "Se borrará el archivo {target_of}.",
+      "created": "Se creará el archivo {target_of} con la versión {source}.",
+      "replaced": "El archivo {target_of} se reemplazará por la versión {source}."
+    },
+    "line": {
+      "changed": "Cambia en {name}:"
+    },
+    "word": {
+      "changed": "texto cambiado:"
+    },
+    "legend": {
+      "only_in": "Solo en {name}"
+    },
+    "layout": {
+      "label": "Diseño",
+      "split": "Lado a lado",
+      "unified": "Unificado"
+    },
+    "overview": {
+      "label": "Mapa de cambios",
+      "mark": "Ir al cambio {position}"
     }
   },
   "errors": {

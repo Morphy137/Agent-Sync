@@ -4,16 +4,19 @@
   import { chunkRows, foldContext, type ContextSegment } from "../../diff/blocks";
   import type { DiffRow } from "../../diff/lineDiff";
   import DiffLine from "./DiffLine.svelte";
+  import DiffSplitRow from "./DiffSplitRow.svelte";
 
   interface Props {
     segment: ContextSegment;
     isFirst: boolean;
     isLast: boolean;
+    unified: boolean;
   }
 
   const CHUNK_ROWS = 200;
+  const ICON_SIZE = 14;
 
-  let { segment, isFirst, isLast }: Props = $props();
+  let { segment, isFirst, isLast, unified }: Props = $props();
   let expanded = $state(false);
 
   const folded = $derived(foldContext(segment.rows, isFirst, isLast));
@@ -23,11 +26,11 @@
   {#each chunkRows(rows, CHUNK_ROWS) as chunk, chunkIndex (chunkIndex)}
     <div class="chunk" style="--rows: {chunk.length}">
       {#each chunk as row (row.oldLine)}
-        <div class="pair">
-          <DiffLine {row} side="left" />
-          <!-- the same text: hidden from screen readers so it is read once -->
-          <div class="twin" aria-hidden="true"><DiffLine {row} side="right" /></div>
-        </div>
+        {#if unified}
+          <DiffLine {row} numbers={[row.oldLine, row.newLine]} kind="context" />
+        {:else}
+          <DiffSplitRow pair={{ left: row, right: row }} />
+        {/if}
       {/each}
     </div>
   {/each}
@@ -39,7 +42,7 @@
     {@render lines(folded.hidden)}
   {:else}
     <button type="button" class="expand" onclick={() => (expanded = true)}>
-      <UnfoldVertical size={14} aria-hidden="true" />
+      <UnfoldVertical size={ICON_SIZE} aria-hidden="true" />
       {t("diff.show_unchanged", { count: folded.hidden.length })}
     </button>
   {/if}
@@ -49,18 +52,7 @@
 <style>
   .chunk {
     content-visibility: auto;
-    contain-intrinsic-size: auto none auto calc(var(--rows) * 20px);
-  }
-
-  .pair {
-    display: grid;
-    grid-template-columns: var(--diff-columns);
-  }
-
-  .twin {
-    display: var(--diff-twin);
-    min-width: 0;
-    border-left: 1px solid var(--border);
+    contain-intrinsic-size: auto none auto calc(var(--rows) * var(--diff-row));
   }
 
   .expand {
@@ -69,8 +61,9 @@
     justify-content: center;
     gap: var(--space-2);
     width: 100%;
-    min-height: 28px;
+    min-height: 30px;
     border: none;
+    border-block: 1px dashed var(--border);
     background-color: var(--surface-hover);
     color: var(--ink);
     font-family: var(--font-sans);

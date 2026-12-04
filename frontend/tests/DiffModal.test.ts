@@ -3,7 +3,7 @@ import { render, fireEvent, cleanup } from "@testing-library/svelte";
 import DiffModal from "../src/lib/components/diff/DiffModal.svelte";
 import { buildLineDiff } from "../src/lib/diff/lineDiff";
 import { buildSegments, foldContext, mergeBlocks } from "../src/lib/diff/blocks";
-import { lineChangeText, outcomeLabel, sideBadges, sideName } from "../src/lib/diff/sides";
+import { outcomeLabel, sideBadges, sideName, versionLabel } from "../src/lib/diff/sides";
 import type { FileDiff, Side } from "../src/lib/diff/types";
 import { setLocale } from "../src/lib/i18n";
 
@@ -127,44 +127,51 @@ describe("DiffModal.svelte", () => {
   beforeEach(() => setLocale("en"));
   afterEach(() => cleanup());
 
-  it("names both sides, states the outcome and applies it", async () => {
+  it("shows this PC on the left, waits for a choice and states the outcome", async () => {
     const onkeep = vi.fn();
-    const { getByText, getByRole } = render(DiffModal, {
+    const { getAllByRole, getByText, getByRole, queryByRole } = render(DiffModal, {
       open: true,
       diff: sampleDiff,
       choices: ["left", "right"],
       onkeep,
       onclose: vi.fn(),
     });
-    expect(getByRole("heading", { name: "Repository" })).toBeDefined();
-    expect(getByRole("heading", { name: "This PC · Claude" })).toBeDefined();
-    expect(getByText("This PC · Claude: 2 lines will be removed and 1 will be added")).toBeDefined();
+    const headings = getAllByRole("heading", { level: 3 }).map((node) => node.textContent);
+    expect(headings).toEqual(["This PC · Claude", "Repository"]);
+    expect(getByText(/Nothing chosen yet/)).toBeDefined();
+    expect(queryByRole("button", { name: /^Replace the file/ })).toBeNull();
+
+    await fireEvent.click(getByRole("button", { name: "Use the repository's version" }));
+    expect(getByText("Claude's file will get 2 changes from the repository.")).toBeDefined();
     await fireEvent.click(
       getByRole("button", { name: "Replace the file in Claude with the one from the repository" })
     );
     expect(onkeep).toHaveBeenCalledWith("left");
 
-    await fireEvent.click(getByRole("radio", { name: "Claude" }));
-    expect(getByText("Repository: 1 line will be removed and 2 will be added")).toBeDefined();
+    await fireEvent.click(getByRole("button", { name: "Keep Claude's version" }));
+    expect(getByText("The repository's file will get 2 changes from Claude.")).toBeDefined();
     await fireEvent.click(
       getByRole("button", { name: "Replace the file in the repository with the one from Claude" })
     );
     expect(onkeep).toHaveBeenLastCalledWith("right");
   });
 
-  it("colors lines by the selected result and tells screen readers", async () => {
-    const { container, getByRole } = render(DiffModal, {
+  it("colors lines like an editor and tells screen readers", () => {
+    const { container } = render(DiffModal, {
       open: true,
       diff: sampleDiff,
       choices: ["left", "right"],
       onclose: vi.fn(),
     });
     const text = (kind: string) =>
-      [...container.querySelectorAll(`.row-${kind} .line-text`)].map((node) => node.textContent);
+      [...container.querySelectorAll(`.kind-${kind} .line-text`)].map((node) =>
+        node.textContent?.replace(/^Changed in [^:]+:/, "")
+      );
     expect(text("removed")).toEqual(["B", "d"]);
-    await fireEvent.click(getByRole("radio", { name: "Claude" }));
-    expect(text("removed")).toEqual(["b"]);
-    expect(container.querySelector(".row-removed")?.textContent).toContain("Is removed:");
+    expect(text("added")).toEqual(["b"]);
+    expect(container.querySelector(".kind-removed")?.textContent).toContain(
+      "Changed in This PC · Claude:"
+    );
   });
 
   it("confirms menu actions before running them", async () => {
@@ -223,9 +230,10 @@ describe("DiffModal.svelte", () => {
       diff: { ...sampleDiff, left: lines.join("\n") + "\nx\n", right: lines.join("\n") + "\ny\n" },
       onclose: vi.fn(),
     });
-    expect(container.querySelectorAll(".pair")).toHaveLength(3);
+    const contextRows = () => container.querySelectorAll(".split-row:has(.kind-context)").length;
+    expect(contextRows()).toBe(3);
     await fireEvent.click(getByText("Show 27 unchanged lines"));
-    expect(container.querySelectorAll(".pair")).toHaveLength(30);
+    expect(contextRows()).toBe(30);
   });
 
   it("shows no changes for identical text from differently labeled locations", () => {
@@ -236,7 +244,7 @@ describe("DiffModal.svelte", () => {
       onclose: vi.fn(),
     });
     expect(getByText("Both versions are identical.")).toBeDefined();
-    expect(container.querySelectorAll(".row-added, .row-removed")).toHaveLength(0);
+    expect(container.querySelectorAll(".kind-added, .kind-removed")).toHaveLength(0);
   });
 
   it.each(["en", "es"] as const)("discloses line-ending-only changes in %s", (locale) => {
@@ -250,7 +258,7 @@ describe("DiffModal.svelte", () => {
       ? "Only CRLF/LF line endings differ; the text is unchanged."
       : "Solo cambian los finales de línea CRLF/LF; el texto no cambia.")).toBeDefined();
     expect(queryByText("Both versions are identical.")).toBeNull();
-    expect(container.querySelectorAll(".row-added, .row-removed")).toHaveLength(0);
+    expect(container.querySelectorAll(".kind-added, .kind-removed")).toHaveLength(0);
   });
 
   it.each(["en", "es"] as const)("makes final-newline-only changes visible in %s", (locale) => {
@@ -264,10 +272,10 @@ describe("DiffModal.svelte", () => {
     expect(getByText(locale === "en"
       ? "No newline at end of file"
       : "Sin salto de línea al final del archivo")).toBeDefined();
-    expect(container.querySelector(".row-added")?.textContent).toContain(
+    expect(container.querySelector(".kind-added")?.textContent).toContain(
       locale === "en" ? "No newline at end of file" : "Sin salto de línea al final del archivo",
     );
-    expect(container.querySelector(".row-removed")?.textContent).not.toContain(
+    expect(container.querySelector(".kind-removed")?.textContent).not.toContain(
       locale === "en" ? "No newline at end of file" : "Sin salto de línea al final del archivo",
     );
   });
@@ -280,12 +288,11 @@ describe("DiffModal.svelte", () => {
       onclose: vi.fn(),
     });
     expect(getByText("CRLF/LF line endings are compared as equivalent.")).toBeDefined();
-    expect(getByText("This PC · Claude: 1 line will be removed and 1 will be added")).toBeDefined();
-    expect(container.querySelectorAll(".pair")).toHaveLength(2);
-    expect(container.querySelectorAll(".row-removed")).toHaveLength(1);
-    expect(container.querySelectorAll(".row-added")).toHaveLength(1);
-    expect(container.querySelector(".row-removed .line-text")?.textContent).toBe("B");
-    expect(container.querySelector(".row-added .line-text")?.textContent).toBe("b");
+    expect(container.querySelectorAll(".split-row:has(.kind-context)")).toHaveLength(2);
+    expect(container.querySelectorAll(".kind-removed")).toHaveLength(1);
+    expect(container.querySelectorAll(".kind-added")).toHaveLength(1);
+    expect(container.querySelector(".kind-removed .line-text")?.textContent).toMatch(/:B$/);
+    expect(container.querySelector(".kind-added .line-text")?.textContent).toMatch(/:b$/);
   });
 
   it("shows a notice for binary files", () => {
@@ -306,8 +313,9 @@ describe("DiffModal.svelte", () => {
       onmerge,
       onclose: vi.fn(),
     });
-    const pick = getByRole("radiogroup", { name: "Version to keep in change 2" });
-    await fireEvent.click(pick.querySelectorAll("button")[1]);
+    await fireEvent.click(
+      getByRole("button", { name: "Use the repository's version in change 1" })
+    );
     await fireEvent.click(getByText("Edit merged version"));
     const area = getByLabelText("Merged content") as HTMLTextAreaElement;
     expect(area.value).toBe("a\nb\nc\nd\n");
@@ -316,7 +324,7 @@ describe("DiffModal.svelte", () => {
     expect(onmerge).toHaveBeenCalledWith("merged\n");
   });
 
-  it("offers no merge when a file is missing", () => {
+  it("offers no merge when a file is missing", async () => {
     const { queryByText, getByText } = render(DiffModal, {
       open: true,
       diff: { ...sampleDiff, left: "", leftSide: { ...sampleDiff.leftSide, exists: false } },
@@ -325,6 +333,7 @@ describe("DiffModal.svelte", () => {
       onclose: vi.fn(),
     });
     expect(queryByText("Edit merged version")).toBeNull();
+    await fireEvent.click(getByText("Use the repository's version"));
     expect(getByText("Delete the file from Claude")).toBeDefined();
     expect(getByText("Doesn't exist")).toBeDefined();
   });
@@ -384,6 +393,7 @@ describe("diff sides", () => {
     expect(outcomeLabel(sampleDiff, "left")).toBe(
       "Reemplazar el archivo de Claude con el del repositorio"
     );
-    expect(lineChangeText(2, 2)).toBe("se quitarán 2 líneas y se añadirán 2");
+    expect(versionLabel(sampleDiff, "right")).toBe("Usar la versión de Claude");
+    expect(versionLabel(sampleDiff, "left")).toBe("Conservar la versión del repositorio");
   });
 });

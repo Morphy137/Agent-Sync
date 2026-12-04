@@ -14,7 +14,7 @@ import type {
 } from "../../../wailsjs/go/models";
 
 export type RuleScope = "repo" | "local";
-export type RepoDiffMode = "working" | "incoming";
+export type RepoDiffMode = "working" | "incoming" | "conflict";
 
 export interface ParsedAppError {
   code: string;

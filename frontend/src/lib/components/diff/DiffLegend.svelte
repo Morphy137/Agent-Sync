@@ -1,13 +1,25 @@
 <script lang="ts">
   import { t } from "../../i18n";
+  import { shortName } from "../../diff/sides";
+  import type { FileDiff } from "../../diff/types";
+
+  interface Props {
+    diff: FileDiff;
+  }
+
+  let { diff }: Props = $props();
 </script>
 
 <div class="legend">
   <span class="item"
-    ><span class="swatch added" aria-hidden="true">+</span>{t("diff.legend.added")}</span
+    ><span class="swatch removed" aria-hidden="true">−</span>{t("diff.legend.only_in", {
+      name: shortName(diff, "left"),
+    })}</span
   >
   <span class="item"
-    ><span class="swatch removed" aria-hidden="true">−</span>{t("diff.legend.removed")}</span
+    ><span class="swatch added" aria-hidden="true">+</span>{t("diff.legend.only_in", {
+      name: shortName(diff, "right"),
+    })}</span
   >
 </div>
 
@@ -28,6 +40,7 @@
 
   .swatch {
     display: inline-flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 16px;
@@ -39,10 +52,10 @@
   }
 
   .added {
-    background-color: color-mix(in srgb, var(--dot-ok) 24%, transparent);
+    background-color: var(--diff-add-word);
   }
 
   .removed {
-    background-color: color-mix(in srgb, var(--dot-conflict) 24%, transparent);
+    background-color: var(--diff-del-word);
   }
 </style>

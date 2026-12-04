@@ -128,4 +128,9 @@
   --warning: var(--dot-up);
   --danger: var(--danger-text);
   --danger-bg: color-mix(in srgb, var(--dot-conflict) 12%, transparent);
+  /* file comparison: a line tint and a stronger one for the words that differ (see themeContrast) */
+  --diff-del-line: color-mix(in oklab, var(--dot-conflict) 18%, var(--surface-sunken));
+  --diff-del-word: color-mix(in oklab, var(--dot-conflict) 40%, var(--surface-sunken));
+  --diff-add-line: color-mix(in oklab, var(--dot-ok) 18%, var(--surface-sunken));
+  --diff-add-word: color-mix(in oklab, var(--dot-ok) 40%, var(--surface-sunken));
 }

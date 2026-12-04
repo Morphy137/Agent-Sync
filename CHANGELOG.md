@@ -13,10 +13,14 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 - Dialogs with unsaved input ask before closing.
 - In Files, press Ctrl+S to save and Ctrl+F to search inside the open file.
 - Errors now appear above open dialogs. You can dismiss each alert or clear them all from the bell.
+- Sync conflicts have a "View differences" button: compare both versions, keep one or combine them change by change before syncing.
 
 ### Changed
 - File comparisons show each version by name (Repository, This PC, Server) with its path, date and what changed since the last sync.
 - Comparison buttons say exactly what will happen and preview the lines added and removed.
+- File comparisons look like a code editor: your version on the left and the other one on the right, lines aligned side by side, changed words highlighted, a map of changes at the edge and a unified view.
+- Choosing a version is done right next to the code: a button above each version and "Use this" on each change, with a sentence that sums up the result before you apply it.
+- Sync no longer picks the repository version of a conflicting file for you: each conflict must be decided, one by one or for all at once.
 - "Stop syncing this file" is now in a menu and asks for confirmation.
 - After a sync, the app says how many files were synced and how many need review.
 - Repeated errors show again with a counter and the time.

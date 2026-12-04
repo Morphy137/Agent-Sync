@@ -98,7 +98,20 @@
     "commit_preview": "Files to be saved in Git history",
     "backups_notice": "Overwritten files are backed up first.",
     "button_cancel": "Cancel",
-    "button_sync": "Start Sync"
+    "button_sync": "Start Sync",
+    "view_diff": "View differences",
+    "view_diff_label": "View differences in {path}",
+    "choice_label": "Version for {path}",
+    "status": {
+      "undecided": "Not decided",
+      "keep_local": "Keeps this PC's version",
+      "keep_repo": "Uses the repository's version",
+      "merge": "Uses a combined version"
+    },
+    "undecided_one": "Decide {count} conflict before syncing.",
+    "undecided_other": "Decide {count} conflicts before syncing.",
+    "diff_title": "Conflict: compare versions",
+    "diff_note": "Nothing is written until you start the sync. The version you replace is backed up first."
   },
   "conflicts": {
     "title": "Conflict Resolution",

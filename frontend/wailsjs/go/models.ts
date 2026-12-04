@@ -256,6 +256,9 @@ export namespace orchestrator {
 	export class ConflictResolution {
 	    path: string;
 	    resolution: string;
+	    content?: string;
+	    expectedLocalHash?: string;
+	    expectedRepoHash?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ConflictResolution(source);
@@ -265,6 +268,9 @@ export namespace orchestrator {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.path = source["path"];
 	        this.resolution = source["resolution"];
+	        this.content = source["content"];
+	        this.expectedLocalHash = source["expectedLocalHash"];
+	        this.expectedRepoHash = source["expectedRepoHash"];
 	    }
 	}
 	export class SyncPlan {
