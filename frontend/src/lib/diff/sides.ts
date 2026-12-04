@@ -40,8 +40,11 @@ export function shortName(diff: FileDiff, side: Side): string {
   return (info.role === THIS_PC && detail(diff, side)) || t(`diff.roles.${info.role}`);
 }
 
-/** Name of a side inside a sentence. "of" and "to" carry the preposition the language needs. */
-function inSentence(diff: FileDiff, side: Side, form: "of" | "to"): string {
+/**
+ * Name of a side inside a sentence. "of" and "to" carry the preposition the language needs; "poss"
+ * is the owner of something ("this PC's" in English, "de este PC" in Spanish).
+ */
+export function inSentence(diff: FileDiff, side: Side, form: "of" | "to" | "poss"): string {
   const info = sideInfo(diff, side);
   const extra = info.role === THIS_PC ? detail(diff, side) : "";
   if (!extra) return t(`diff.${form}.${info.role}`);
@@ -67,23 +70,6 @@ export function mergeLabel(diff: FileDiff, targets: Side[]): string {
   return targets.length > 1
     ? t("diff.outcome.merge_both")
     : t("diff.outcome.merge_one", { target: inSentence(diff, targets[0], "to") });
-}
-
-function plural(key: string, count: number): string {
-  return t(`${key}_${count === 1 ? "one" : "other"}`, { count });
-}
-
-/** "2 lines will be removed and 2 added", for the file that will be written. */
-export function lineChangeText(removed: number, added: number): string {
-  if (removed && added) {
-    return t("diff.preview.remove_and_add", {
-      remove: plural("diff.preview.remove", removed),
-      add: plural("diff.preview.and_add", added),
-    });
-  }
-  if (removed) return plural("diff.preview.remove", removed);
-  if (added) return plural("diff.preview.add", added);
-  return t("diff.preview.same_text");
 }
 
 export interface SideBadge {
@@ -130,8 +116,8 @@ export function changeSummary(diff: FileDiff): string {
   }
 }
 
-/** The side to preselect: the one that changed, when only one did. */
-export function suggestedSide(diff: FileDiff, allowed: Side[]): Side {
-  if (diff.changed === "right" && allowed.includes("right")) return "right";
-  return allowed[0] ?? "right";
+/** Label of the button above a column: keep the version here, or use the other one. */
+export function versionLabel(diff: FileDiff, side: Side): string {
+  const key = side === "left" ? "diff.version.keep" : "diff.version.use";
+  return t(key, { owner: inSentence(diff, side, "poss") });
 }

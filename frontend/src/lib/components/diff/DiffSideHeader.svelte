@@ -4,19 +4,22 @@
   import type { FileDiff, Side } from "../../diff/types";
   import Badge from "../rules/Badge.svelte";
   import MiddleEllipsis from "../MiddleEllipsis.svelte";
+  import DiffPickButton from "./DiffPickButton.svelte";
 
   interface Props {
     diff: FileDiff;
     side: Side;
+    /** The button that takes this whole version; unset when it can't be chosen. */
+    pick?: { label: string; pressed: boolean; disabled: boolean; onclick: () => void };
   }
 
-  let { diff, side }: Props = $props();
+  let { diff, side, pick }: Props = $props();
 
   const info = $derived(sideInfo(diff, side));
   const badges = $derived(sideBadges(diff, side));
 </script>
 
-<div class="side-header">
+<div class="side-header side-{side}">
   <div class="side-top">
     <h3 class="side-name" title={sideName(diff, side)}>{sideName(diff, side)}</h3>
     {#each badges as badge (badge.id)}
@@ -36,6 +39,17 @@
       {t("diff.date_unknown")}
     {/if}
   </span>
+  {#if pick}
+    <div class="side-pick">
+      <DiffPickButton
+        {side}
+        label={pick.label}
+        pressed={pick.pressed}
+        disabled={pick.disabled}
+        onclick={pick.onclick}
+      />
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -45,9 +59,23 @@
     gap: 2px;
     min-width: 0;
     padding: var(--space-2) var(--space-3);
+    border-top: 3px solid var(--side-color);
     border-radius: var(--radius-md);
     background-color: var(--surface-sunken);
     box-shadow: var(--sunken);
+  }
+
+  .side-left {
+    --side-color: var(--dot-conflict);
+  }
+
+  .side-right {
+    --side-color: var(--dot-ok);
+  }
+
+  .side-pick {
+    display: flex;
+    margin-top: var(--space-1);
   }
 
   .side-top {

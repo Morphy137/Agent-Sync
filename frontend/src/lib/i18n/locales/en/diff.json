@@ -13,12 +13,8 @@
     "edit_cancel": "Back to comparison",
     "edit_label": "Merged content",
     "body_label": "Differences",
-    "keep_question": "Which version do you want to keep?",
-    "choose_blocks": "Choose block by block",
-    "pick_label": "Version to keep in change {position}",
     "change_position": "Change {position} of {total}",
     "show_unchanged": "Show {count} unchanged lines",
-    "no_lines_here": "No lines here",
     "more_options": "More options",
     "home_folder": "Home folder",
     "role_with_name": "{role} · {name}",
@@ -42,39 +38,18 @@
       "server": "the server",
       "named": "{name}"
     },
+    "poss": {
+      "repository": "the repository's",
+      "this_pc": "this PC's",
+      "server": "the server's",
+      "named": "{name}'s"
+    },
     "outcome": {
       "replace": "Replace the file in {target} with the one from {source}",
       "create": "Copy the file from {source} to {target}",
       "delete": "Delete the file from {target}",
       "merge_both": "Save the merged version in both files",
       "merge_one": "Save the merged version to {target}"
-    },
-    "preview": {
-      "in_file": "{name}: {text}",
-      "remove_one": "{count} line will be removed",
-      "remove_other": "{count} lines will be removed",
-      "add_one": "{count} line will be added",
-      "add_other": "{count} lines will be added",
-      "and_add_one": "{count} will be added",
-      "and_add_other": "{count} will be added",
-      "remove_and_add": "{remove} and {add}",
-      "same_text": "the text will not change",
-      "created": "the file will be created",
-      "deleted": "the file will be deleted",
-      "kept": "the file will not change"
-    },
-    "legend": {
-      "added": "Stays",
-      "removed": "Is removed"
-    },
-    "line": {
-      "added": "Stays:",
-      "removed": "Is removed:"
-    },
-    "layout": {
-      "label": "Layout",
-      "split": "Side by side",
-      "stacked": "One column"
     },
     "nav": {
       "files": "Files",
@@ -109,6 +84,45 @@
       "both": "Both versions changed since the last sync.",
       "none": "Neither version changed since the last sync.",
       "unknown": "These files have never been synced, so we can't tell which one changed."
+    },
+    "version": {
+      "keep": "Keep {owner} version",
+      "use": "Use {owner} version",
+      "chosen": "Chosen"
+    },
+    "block": {
+      "use_this": "Use this",
+      "use_named": "Use {name}",
+      "label": "Use {owner} version in change {position}",
+      "keeps": "{title}, keeps {owner} version"
+    },
+    "summary": {
+      "label": "Result",
+      "undecided": "Nothing chosen yet: pick a version above a column, or choose change by change.",
+      "stays": "{target} file stays as it is.",
+      "gets_one": "{target} file will get {count} change from {source}.",
+      "gets_other": "{target} file will get {count} changes from {source}.",
+      "deleted": "{target} file will be deleted.",
+      "created": "{target} file will be created from {source}.",
+      "replaced": "{target} file will be replaced with the version from {source}."
+    },
+    "line": {
+      "changed": "Changed in {name}:"
+    },
+    "word": {
+      "changed": "changed text:"
+    },
+    "legend": {
+      "only_in": "Only in {name}"
+    },
+    "layout": {
+      "label": "Layout",
+      "split": "Side by side",
+      "unified": "Unified"
+    },
+    "overview": {
+      "label": "Change map",
+      "mark": "Go to change {position}"
     }
   },
   "errors": {

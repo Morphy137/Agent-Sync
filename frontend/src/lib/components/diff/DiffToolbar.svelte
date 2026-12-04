@@ -8,15 +8,17 @@
     changes: number;
     /** Open change, from 0; -1 before the first jump. */
     current: number;
-    stacked: boolean;
+    unified: boolean;
+    /** Too narrow for two columns: the layout can't be changed. */
+    narrow: boolean;
     onjump: (step: number) => void;
-    onlayout: (stacked: boolean) => void;
+    onlayout: (unified: boolean) => void;
   }
 
   const SPLIT = "split";
-  const STACKED = "stacked";
+  const UNIFIED = "unified";
 
-  let { changes, current, stacked, onjump, onlayout }: Props = $props();
+  let { changes, current, unified, narrow, onjump, onlayout }: Props = $props();
 </script>
 
 {#if changes > 0}
@@ -42,18 +44,18 @@
         <ArrowDown size={16} />
       </IconButton>
     </div>
-    <div class="layout">
+    {#if !narrow}<div class="layout">
       <SegmentedControl
         size="sm"
         ariaLabel={t("diff.layout.label")}
         options={[
           { value: SPLIT, label: t("diff.layout.split") },
-          { value: STACKED, label: t("diff.layout.stacked") },
+          { value: UNIFIED, label: t("diff.layout.unified") },
         ]}
-        value={stacked ? STACKED : SPLIT}
-        onchange={(value) => onlayout(value === STACKED)}
+        value={unified ? UNIFIED : SPLIT}
+        onchange={(value) => onlayout(value === UNIFIED)}
       />
-    </div>
+    </div>{/if}
   </div>
 {/if}
 
@@ -80,12 +82,5 @@
   .layout {
     width: 220px;
     margin-left: auto;
-  }
-
-  /* too narrow for two columns: the choice would have no effect */
-  @container diff (max-width: 599px) {
-    .layout {
-      display: none;
-    }
   }
 </style>

@@ -255,6 +255,7 @@ describe("RulesView.svelte", () => {
     await fireEvent.click(await findByRole("button", { name: "Review CLAUDE.md" }));
     expect(mockApi.getRuleDiff).toHaveBeenCalledWith("r_1", "d_1", "CLAUDE.md");
 
+    await fireEvent.click(await findByRole("button", { name: "Use the repository's version" }));
     await fireEvent.click(await findByText("Replace the file in Claude with the one from the repository"));
     await waitFor(() => expect(mockApi.resolveRuleFile).toHaveBeenCalled());
     expect(mockApi.resolveRuleFile.mock.calls[0][0]).toMatchObject({

@@ -1,55 +1,95 @@
 <script lang="ts">
   import { t } from "../../i18n";
   import type { DiffRow } from "../../diff/lineDiff";
-  import type { Side } from "../../diff/types";
+  import type { WordPart } from "../../diff/rows";
 
   interface Props {
     row: DiffRow;
-    side: Side;
-    /** What happens to the line with the selected option; unset for unchanged lines. */
-    effect?: "added" | "removed";
+    /** Line numbers shown in the gutter: one in the split view, old and new in the unified one. */
+    numbers: (number | null)[];
+    kind: "context" | "removed" | "added";
+    words?: WordPart[];
+    /** Read before a changed line, e.g. "Changed in this PC:". */
+    srLabel?: string;
+    /** The block keeps the other version of this line. */
+    discarded?: boolean;
+    /** The block keeps this version of the line. */
+    chosen?: boolean;
   }
 
-  let { row, side, effect }: Props = $props();
+  const MARKERS = { context: "", removed: "−", added: "+" };
+
+  let { row, numbers, kind, words, srLabel, discarded = false, chosen = false }: Props = $props();
 </script>
 
-<div class="line row-{effect ?? 'context'}">
-  <span class="line-no" aria-hidden="true">{side === "left" ? row.oldLine : row.newLine}</span>
-  <span class="marker" aria-hidden="true"
-    >{effect === "added" ? "+" : effect === "removed" ? "−" : ""}</span
-  >
-  {#if effect}<span class="sr-only">{t(`diff.line.${effect}`)}</span>{/if}
+<div class="line kind-{kind}" class:discarded class:chosen style="--gutters: {numbers.length}">
+  {#each numbers as number, index (index)}
+    <span class="line-no" aria-hidden="true">{number ?? ""}</span>
+  {/each}
+  <span class="marker" aria-hidden="true">{MARKERS[kind]}</span>
   <span class="line-text"
-    >{row.text}{#if row.noFinalNewline}<span class="eof-notice">{t("diff.no_final_newline")}</span
+    >{#if srLabel}<span class="sr-only">{srLabel}</span>{/if}{#if words}{#each words as part, index (index)}{#if part.changed}<mark
+            class="word"><span class="sr-only">{t("diff.word.changed")}</span>{part.text}</mark
+          >{:else}{part.text}{/if}{/each}{:else}{row.text}{/if}{#if row.noFinalNewline}<span
+        class="eof-notice">{t("diff.no_final_newline")}</span
       >{/if}</span
   >
 </div>
 
 <style>
   .line {
-    position: relative;
     display: grid;
-    grid-template-columns: 40px 14px minmax(0, 1fr);
+    grid-template-columns: repeat(var(--gutters), var(--diff-gutter)) 16px minmax(0, 1fr);
     align-items: baseline;
-    min-height: 20px;
+    min-width: 0;
+    min-height: var(--diff-row);
+    border-left: 3px solid transparent;
   }
 
-  .row-added {
-    background-color: color-mix(in srgb, var(--dot-ok) 16%, transparent);
+  .kind-removed {
+    background-color: var(--diff-del-line);
   }
 
-  .row-removed {
-    background-color: color-mix(in srgb, var(--dot-conflict) 16%, transparent);
+  .kind-added {
+    background-color: var(--diff-add-line);
+  }
+
+  .kind-removed .word {
+    background-color: var(--diff-del-word);
+  }
+
+  .kind-added .word {
+    background-color: var(--diff-add-word);
+  }
+
+  .chosen.kind-removed {
+    border-left-color: var(--dot-conflict);
+  }
+
+  .chosen.kind-added {
+    border-left-color: var(--dot-ok);
+  }
+
+  /* the version this block drops: grey instead of colored, still readable */
+  .discarded {
+    background-color: var(--surface-hover);
+    color: var(--text-muted);
+  }
+
+  .discarded .word {
+    background-color: transparent;
+    text-decoration: line-through;
   }
 
   .line-no {
     padding-right: var(--space-2);
     text-align: right;
-    color: color-mix(in srgb, var(--ink) 80%, transparent);
+    color: var(--text-muted);
     user-select: none;
   }
 
   .marker {
+    text-align: center;
     color: var(--ink);
     user-select: none;
   }
@@ -60,6 +100,16 @@
     overflow-wrap: anywhere;
     color: var(--ink);
     user-select: text;
+  }
+
+  .discarded .line-text,
+  .discarded .marker {
+    color: var(--text-muted);
+  }
+
+  .word {
+    border-radius: 2px;
+    color: inherit;
   }
 
   .eof-notice {
@@ -76,5 +126,16 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  /* backgrounds are dropped in forced colors: keep the changed words visible */
+  @media (forced-colors: active) {
+    .word {
+      outline: 1px solid CanvasText;
+    }
+
+    .chosen {
+      border-left-color: Highlight;
+    }
   }
 </style>

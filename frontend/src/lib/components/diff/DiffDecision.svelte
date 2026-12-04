@@ -1,76 +1,36 @@
 <script lang="ts">
+  import { Info } from "@lucide/svelte";
   import { t } from "../../i18n";
-  import type { Choice, DiffMenuAction, FileDiff, Side } from "../../diff/types";
-  import { mergeLabel, outcomeLabel, shortName } from "../../diff/sides";
+  import type { DiffMenuAction } from "../../diff/types";
   import Button from "../Button.svelte";
-  import SegmentedControl from "../SegmentedControl.svelte";
   import DiffMenu from "./DiffMenu.svelte";
 
   interface Props {
-    diff: FileDiff;
-    /** Sides the user may keep; empty when there is nothing to decide. */
-    choices: Side[];
-    canMerge: boolean;
-    /** False when the selected option writes nothing. */
-    canApply: boolean;
-    mergeTargets: Side[];
-    choice: Choice;
-    /** One line per file that will be written. */
-    preview: string[];
+    /** The result of the current picks, one sentence per file; empty when there is nothing to decide. */
+    summary: string[];
     note?: string;
+    /** Label of the button that applies the picks; unset when they write nothing. */
+    applyLabel?: string;
     menu: DiffMenuAction[];
     busy: boolean;
-    onchoice: (choice: Choice) => void;
     onapply: () => void;
     onedit?: () => void;
     onclose: () => void;
   }
 
-  let {
-    diff,
-    choices,
-    canMerge,
-    canApply,
-    mergeTargets,
-    choice,
-    preview,
-    note,
-    menu,
-    busy,
-    onchoice,
-    onapply,
-    onedit,
-    onclose,
-  }: Props = $props();
+  const ICON_SIZE = 15;
 
-  const options = $derived([
-    ...choices.map((side) => ({ value: side as Choice, label: shortName(diff, side) })),
-    ...(canMerge ? [{ value: "merge" as Choice, label: t("diff.choose_blocks") }] : []),
-  ]);
-  const applyLabel = $derived(
-    choice === "merge" ? mergeLabel(diff, mergeTargets) : outcomeLabel(diff, choice)
-  );
+  let { summary, note, applyLabel, menu, busy, onapply, onedit, onclose }: Props = $props();
 </script>
 
 <footer class="decision">
-  {#if options.length > 1}
-    <div class="picker">
-      <span class="question">{t("diff.keep_question")}</span>
-      <div class="options">
-        <SegmentedControl
-          size="sm"
-          ariaLabel={t("diff.keep_question")}
-          {options}
-          value={choice}
-          onchange={(value) => onchoice(value as Choice)}
-        />
+  {#if summary.length > 0 || note}
+    <div class="summary" role="status" aria-label={t("diff.summary.label")}>
+      <Info size={ICON_SIZE} aria-hidden="true" />
+      <div class="summary-text">
+        {#each summary as line (line)}<p>{line}</p>{/each}
+        {#if note}<p class="note">{note}</p>{/if}
       </div>
-    </div>
-  {/if}
-  {#if preview.length > 0 || note}
-    <div class="preview" aria-live="polite">
-      {#each preview as line (line)}<p>{line}</p>{/each}
-      {#if note}<p class="note">{note}</p>{/if}
     </div>
   {/if}
   <div class="actions">
@@ -84,7 +44,7 @@
         </Button>
       {/if}
       <Button variant="secondary" size="sm" onclick={onclose}>{t("common.close")}</Button>
-      {#if canApply}
+      {#if applyLabel}
         <Button variant="primary" size="sm" loading={busy} onclick={onapply}>{applyLabel}</Button>
       {/if}
     </div>
@@ -105,35 +65,35 @@
     gap: var(--space-2);
   }
 
-  .picker {
+  .summary {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-3);
+    align-items: flex-start;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--surface-sunken);
+    box-shadow: var(--sunken);
+    color: var(--ink);
   }
 
-  .question {
+  .summary :global(svg) {
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .summary-text {
+    min-width: 0;
     font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    color: var(--ink);
-  }
-
-  .options {
-    flex: 1 1 320px;
-    max-width: 460px;
-  }
-
-  .preview {
-    font-size: var(--text-xs);
     line-height: 1.5;
-    color: var(--ink);
+    overflow-wrap: anywhere;
   }
 
-  .preview p {
+  .summary-text p {
     margin: 0;
   }
 
-  .preview .note {
+  .summary-text .note {
+    font-size: var(--text-xs);
     color: var(--text-muted);
   }
 

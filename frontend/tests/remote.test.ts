@@ -128,16 +128,10 @@ describe("RepoChangesModal.svelte", () => {
     expect(await findByText("Only This PC changed since the last sync.")).toBeDefined();
     // the user's own version is already in place: there is nothing to apply until they choose
     expect(queryByRole("button", { name: /Replace the file/ })).toBeNull();
-    await fireEvent.click(getByRole("radio", { name: "Choose block by block" }));
-    await fireEvent.click(getByRole("button", { name: "Save the merged version to this PC" }));
-    await waitFor(() =>
-      expect(mockApi.saveBrowserFile).toHaveBeenCalledWith(
-        "repo",
-        "shared/AGENTS.md",
-        "b\n",
-        "this_pc",
-        "C:/repo/AGENTS.md"
-      )
-    );
+    await fireEvent.click(getByRole("button", { name: "Use the repository's version" }));
+    expect(await findByText("This PC's file will get 1 change from the repository.")).toBeDefined();
+    expect(
+      getByRole("button", { name: "Replace the file in this PC with the one from the repository" })
+    ).toBeDefined();
   });
 });
