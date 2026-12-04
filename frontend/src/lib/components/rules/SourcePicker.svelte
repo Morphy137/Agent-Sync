@@ -19,10 +19,12 @@
     hasRoot: boolean;
     /** Whether the current single source is a folder (from detection). */
     sourceIsFolder?: boolean;
+    /** Validation message, linked to the source tabs. */
+    error?: string;
     onchange: (source: rules.Source) => void;
   }
 
-  let { value, hasRoot, sourceIsFolder = false, onchange }: Props = $props();
+  let { value, hasRoot, sourceIsFolder = false, error, onchange }: Props = $props();
 
   function initialTab(): SourceOrigin {
     if (value?.origin === "local" || value?.origin === "subscription") return value.origin;
@@ -221,6 +223,7 @@
     size="sm"
     options={tabOptions}
     value={tab}
+    {error}
     onchange={(v) => (tab = v as SourceOrigin)}
   />
 

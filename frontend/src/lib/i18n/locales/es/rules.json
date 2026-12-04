@@ -82,11 +82,6 @@
       "one_way": "Unidireccional",
       "create_only": "Solo crear"
     },
-    "mode_hint": {
-      "two_way": "Los cambios van en ambos sentidos.",
-      "one_way": "Los cambios se aplican del origen al destino.",
-      "create_only": "Crea el archivo si no existe; no sobrescribe uno existente."
-    },
     "transform": {
       "none": "Sin transformación (copia simple)",
       "json_merge": "Combinar en clave JSON",
@@ -178,14 +173,12 @@
       "name_placeholder": "p. ej. Instrucciones de agentes",
       "enabled_label": "Activada",
       "scope_label": "¿Dónde quieres guardar esta regla?",
-      "source_title": "Origen",
       "detected_kind": "Detectado: {kind}",
       "kind_label": "Tipo de contenido",
       "exclude_label": "Patrones a excluir",
       "exclude_placeholder": "*.log\nnode_modules",
       "exclude_hint": "Un patrón por línea. Se excluyen automáticamente ciertos archivos sensibles.",
       "destinations_title": "Destinos",
-      "destinations_hint": "Elige dónde guardar el contenido y con qué nombre.",
       "add_destination": "Añadir destino",
       "destination_legend": "Destino {index}",
       "destination_enabled": "Destino activado",
@@ -197,7 +190,6 @@
       "path_placeholder": "p. ej. CLAUDE.md o skills/mi-skill",
       "path_hint": "Ruta y nombre del archivo o carpeta dentro de la ubicación.",
       "path_preview": "Se escribirá en {path}",
-      "mode_label": "Modo",
       "mode_forced": "Las transformaciones siempre usan modo unidireccional.",
       "transform_label": "Transformación",
       "transform_hint": "Combina las entradas del origen y conserva las demás.",
@@ -226,7 +218,62 @@
       "selection_name": "{count} archivos",
       "selection_name_one": "{count} archivo",
       "selection_name_other": "{count} archivos",
-      "category_label": "Categoría"
+      "category_label": "Categoría",
+      "steps_label": "Pasos de la regla",
+      "step_heading": "Paso {current} de {total}: {title}",
+      "step_done": "completado",
+      "steps": {
+        "source": {
+          "label": "Origen",
+          "title": "¿Qué quieres copiar?",
+          "hint": "Elige el archivo o la carpeta que recibirán los demás lugares."
+        },
+        "destination": {
+          "label": "Destino",
+          "title": "¿A dónde debe ir?",
+          "hint": "Elige una ubicación de este PC y un nombre. Puedes añadir varios destinos."
+        },
+        "options": {
+          "label": "Opciones",
+          "title": "¿Cómo debe mantenerse sincronizado?",
+          "hint": "Elige la dirección, ponle nombre a la regla y revisa lo que hará."
+        }
+      },
+      "back": "Atrás",
+      "next": "Siguiente",
+      "discard_title": "¿Descartar los cambios?",
+      "discard_message": "Esta regla tiene cambios sin guardar. Si la cierras ahora, se perderán.",
+      "discard_keep": "Seguir editando",
+      "discard_confirm": "Descartar cambios",
+      "direction_title": "Dirección",
+      "direction_hint": "Decide qué lado gana cuando un archivo cambia.",
+      "direction_for": "Dirección de {destination}",
+      "direction_text": {
+        "two_way": "Ambos lados pueden cambiar. Lo que edites en el destino ({destination}) se copia de vuelta al origen ({source}), y los cambios del origen actualizan el destino. Si ambos cambiaron desde la última sincronización, tú eliges cuál gana.",
+        "one_way": "Gana siempre el origen ({source}). Sus cambios sobrescriben el destino ({destination}). Si editas el destino, AgentSync solo te avisa y tú decides si lo sobrescribe o conservas tu versión.",
+        "create_only": "El destino ({destination}) se escribe una sola vez, solo si el archivo aún no existe. Después AgentSync no lo toca, así que gana tu copia y los cambios posteriores del origen ({source}) no se aplican.",
+        "read_only": "El origen ({source}) es de solo lectura, así que siempre gana: sus cambios sobrescriben el destino ({destination}) y lo que edites allí nunca se envía de vuelta. Tú decides qué hacer con esas ediciones."
+      },
+      "summary": {
+        "title": "Resumen",
+        "no_source": "Aún no has elegido un origen.",
+        "no_destination": "Copia {what} desde {place}, pero todavía no hay ningún destino.",
+        "intro_one": "Copia {what} desde {place} a {count} destino:",
+        "intro_other": "Copia {what} desde {place} a {count} destinos:",
+        "destination_line": "{where} en {place}: {wins}.",
+        "incomplete": "un destino sin terminar",
+        "destination_off": "(desactivado)",
+        "wins": {
+          "two_way": "los cambios van en ambos sentidos",
+          "one_way": "gana siempre el origen",
+          "create_only": "se escribe una vez y nunca se sobrescribe",
+          "read_only": "gana siempre el origen"
+        },
+        "scope_repo": "La regla se guarda en el repositorio y se comparte con todos tus equipos.",
+        "scope_local": "La regla se guarda solo en este equipo.",
+        "category": "Categoría: {category}.",
+        "rule_off": "La regla está desactivada, así que no se sincronizará hasta que la actives."
+      }
     },
     "location_select": {
       "label": "Ubicación",
@@ -326,6 +373,11 @@
       },
       "reorder_rule": "Arrastrar para ordenar {name}; usa las flechas arriba y abajo con el teclado",
       "preview_rule": "Regla de ejemplo"
+    },
+    "place": {
+      "repo": "Repositorio",
+      "local": "Este PC",
+      "server": "Servidor"
     }
   }
 }

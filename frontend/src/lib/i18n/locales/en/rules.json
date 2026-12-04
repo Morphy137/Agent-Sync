@@ -82,11 +82,6 @@
       "one_way": "One-way",
       "create_only": "Create only"
     },
-    "mode_hint": {
-      "two_way": "Edits flow both ways.",
-      "one_way": "Changes are applied from the source to the destination.",
-      "create_only": "Creates the file if it does not exist; existing files are not overwritten."
-    },
     "transform": {
       "none": "No transform (plain copy)",
       "json_merge": "Merge into JSON key",
@@ -178,14 +173,12 @@
       "name_placeholder": "e.g. Agent instructions",
       "enabled_label": "Enabled",
       "scope_label": "Where do you want to store this rule?",
-      "source_title": "Source",
       "detected_kind": "Detected: {kind}",
       "kind_label": "Content type",
       "exclude_label": "Exclude patterns",
       "exclude_placeholder": "*.log\nnode_modules",
       "exclude_hint": "Enter one pattern per line. Certain sensitive files are excluded automatically.",
       "destinations_title": "Destinations",
-      "destinations_hint": "Choose where to save the content and what to name it.",
       "add_destination": "Add destination",
       "destination_legend": "Destination {index}",
       "destination_enabled": "Destination enabled",
@@ -197,7 +190,6 @@
       "path_placeholder": "e.g. CLAUDE.md or skills/my-skill",
       "path_hint": "Path and name of the file or folder within the location.",
       "path_preview": "Will be written to {path}",
-      "mode_label": "Mode",
       "mode_forced": "Transforms always use one-way mode.",
       "transform_label": "Transform",
       "transform_hint": "Merges entries from the source and keeps the other entries.",
@@ -226,7 +218,62 @@
       "selection_name": "{count} files",
       "selection_name_one": "{count} file",
       "selection_name_other": "{count} files",
-      "category_label": "Category"
+      "category_label": "Category",
+      "steps_label": "Rule steps",
+      "step_heading": "Step {current} of {total}: {title}",
+      "step_done": "completed",
+      "steps": {
+        "source": {
+          "label": "Source",
+          "title": "What do you want to copy?",
+          "hint": "Choose the file or folder that the other places will receive."
+        },
+        "destination": {
+          "label": "Destination",
+          "title": "Where should it go?",
+          "hint": "Choose a location on this PC and a name. You can add several destinations."
+        },
+        "options": {
+          "label": "Options",
+          "title": "How should it stay in sync?",
+          "hint": "Choose the direction, name the rule and check what it will do."
+        }
+      },
+      "back": "Back",
+      "next": "Next",
+      "discard_title": "Discard your changes?",
+      "discard_message": "This rule has changes that are not saved. If you close it now, they will be lost.",
+      "discard_keep": "Keep editing",
+      "discard_confirm": "Discard changes",
+      "direction_title": "Direction",
+      "direction_hint": "Decide which side wins when a file changes.",
+      "direction_for": "Direction for {destination}",
+      "direction_text": {
+        "two_way": "Both sides can change. Edits made in the destination ({destination}) are copied back to the source ({source}), and changes in the source update the destination. If both changed since the last sync, you choose which one wins.",
+        "one_way": "The source ({source}) always wins. Its changes overwrite the destination ({destination}). If the destination is edited, AgentSync only reports it and you decide whether to overwrite it or keep your version.",
+        "create_only": "The destination ({destination}) is written once, only if the file does not exist yet. After that AgentSync never touches it, so your copy wins and later changes in the source ({source}) are not applied.",
+        "read_only": "The source ({source}) is read-only, so it always wins: its changes overwrite the destination ({destination}) and edits made there are never sent back. You decide what to do with them."
+      },
+      "summary": {
+        "title": "Summary",
+        "no_source": "No source chosen yet.",
+        "no_destination": "Copies {what} from {place}, but there is no destination yet.",
+        "intro_one": "Copies {what} from {place} to {count} destination:",
+        "intro_other": "Copies {what} from {place} to {count} destinations:",
+        "destination_line": "{where} on {place}: {wins}.",
+        "incomplete": "a destination you have not finished",
+        "destination_off": "(turned off)",
+        "wins": {
+          "two_way": "edits go both ways",
+          "one_way": "the source always wins",
+          "create_only": "written once and never overwritten",
+          "read_only": "the source always wins"
+        },
+        "scope_repo": "The rule is stored in the repository and shared with all your computers.",
+        "scope_local": "The rule is stored only on this computer.",
+        "category": "Category: {category}.",
+        "rule_off": "The rule is turned off, so it will not sync until you turn it on."
+      }
     },
     "location_select": {
       "label": "Location",
@@ -326,6 +373,11 @@
       },
       "reorder_rule": "Drag to reorder {name}; use the up and down arrow keys on your keyboard",
       "preview_rule": "Example rule"
+    },
+    "place": {
+      "repo": "Repository",
+      "local": "This PC",
+      "server": "Server"
     }
   }
 }

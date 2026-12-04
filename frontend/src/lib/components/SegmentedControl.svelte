@@ -10,10 +10,13 @@
     label?: string;
     ariaLabel?: string;
     size?: "sm" | "md";
+    /** Validation message: marks the group invalid and is announced. */
+    error?: string;
     onchange: (val: string) => void;
   }
 
-  let { options, value, label, ariaLabel, size = "md", onchange }: Props = $props();
+  let { options, value, label, ariaLabel, size = "md", error, onchange }: Props = $props();
+  const errorId = `segmented-error-${Math.random().toString(36).slice(2, 8)}`;
   const buttons: HTMLButtonElement[] = $state([]);
 
   const activeIndex = $derived(
@@ -46,6 +49,8 @@
     class="segmented-track size-{size}"
     role="radiogroup"
     aria-label={label || ariaLabel}
+    aria-invalid={error ? true : undefined}
+    aria-describedby={error ? errorId : undefined}
     style="--count: {count}; --active-index: {activeIndex};"
   >
     <div class="segmented-thumb" aria-hidden="true"></div>
@@ -65,6 +70,9 @@
       </button>
     {/each}
   </div>
+  {#if error}
+    <p id={errorId} class="segmented-error" role="alert">{error}</p>
+  {/if}
 </div>
 
 <style>
@@ -90,6 +98,16 @@
     border-radius: var(--radius-md);
     padding: 3px;
     user-select: none;
+  }
+
+  .segmented-track[aria-invalid="true"] {
+    box-shadow: 0 0 0 1px var(--dot-conflict);
+  }
+
+  .segmented-error {
+    margin: 0;
+    font-size: var(--text-xs);
+    color: var(--dot-conflict);
   }
 
   .size-sm {
