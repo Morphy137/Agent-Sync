@@ -73,12 +73,28 @@ type PreparedWrite struct {
 	committed bool
 }
 
+//
+// It is the strict variant: a link anywhere in the path is rejected. Agent setup relies on it.
 func PrepareAtomicWrite(dst string, data []byte, perm os.FileMode) (*PreparedWrite, error) {
 	root, err := OpenSafeDir(filepath.Dir(dst), true)
 	if err != nil {
 		return nil, err
 	}
-	w, err := prepareAtomicWrite(root, filepath.Base(dst), bytes.NewReader(data), perm)
+	return prepareIn(root, dst, data, perm)
+}
+
+// PrepareResolvedWrite is PrepareAtomicWrite for folders the user may keep behind links: the links
+// are followed once and the real directory is pinned.
+func PrepareResolvedWrite(dst string, data []byte, perm os.FileMode) (*PreparedWrite, error) {
+	root, err := openResolvedDir(filepath.Dir(dst), true)
+	if err != nil {
+		return nil, err
+	}
+	return prepareIn(root, dst, data, perm)
+}
+
+func prepareIn(root *os.Root, dst string, data []byte, perm os.FileMode) (*PreparedWrite, error) {
+	w, err := prepareAtomicWrite(root, dst, bytes.NewReader(data), perm)
 	if err != nil {
 		root.Close()
 		return nil, err
@@ -86,8 +102,13 @@ func PrepareAtomicWrite(dst string, data []byte, perm os.FileMode) (*PreparedWri
 	return w, nil
 }
 
-func prepareAtomicWrite(root *os.Root, name string, src io.Reader, perm os.FileMode) (*PreparedWrite, error) {
-	temp := name + TempFileSuffix
+func prepareAtomicWrite(root *os.Root, dst string, src io.Reader, perm os.FileMode) (*PreparedWrite, error) {
+	name := filepath.Base(dst)
+	removeStaleTemps(root, filepath.Dir(dst), name)
+	temp, err := newTempName(name)
+	if err != nil {
+		return nil, err
+	}
 	f, err := root.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
 	if err != nil {
 		return nil, err

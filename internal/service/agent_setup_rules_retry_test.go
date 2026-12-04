@@ -101,11 +101,15 @@ func TestAgentSetupRestartRetriesInterruptedMCPUpdate(t *testing.T) {
 				t.Fatal(err)
 			}
 			oldState, _ := os.ReadFile(statePath)
-			failedTemp := c.MCPPath + fsops.TempFileSuffix
+			failedTarget := c.MCPPath
 			if stop == "state-failure" {
-				failedTemp = statePath + fsops.TempFileSuffix
+				failedTarget = statePath
 			}
-			if err := os.Remove(failedTemp); err != nil {
+			temps, err := filepath.Glob(failedTarget + ".*" + fsops.TempFileSuffix)
+			if err != nil || len(temps) != 1 {
+				t.Fatalf("prepared temps: %v (%v)", temps, err)
+			}
+			if err := os.Remove(temps[0]); err != nil {
 				t.Fatal(err)
 			}
 			_, err = commitAgentPlans(append(registry.plans, native))

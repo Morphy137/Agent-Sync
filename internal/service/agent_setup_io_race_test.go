@@ -37,7 +37,8 @@ func TestAgentJunctionAppearingAfterValidation(t *testing.T) {
 		t.Fatalf("junction: %v: %s", err, out)
 	}
 	defer os.Remove(dir)
-	if err := fsops.AtomicWrite(path, []byte("replacement"), 0600); err == nil {
+	if w, err := fsops.PrepareAtomicWrite(path, []byte("replacement"), 0600); err == nil {
+		_ = w.Close()
 		t.Fatal("junction substituted after validation accepted")
 	}
 	for p, want := range map[string]string{filepath.Join(moved, "integration"): "original", filepath.Join(outside, "integration"): "untouched"} {
@@ -64,10 +65,15 @@ func TestAgentTempHardlinkAppearingAfterValidation(t *testing.T) {
 	if err := os.Link(victim, path+fsops.TempFileSuffix); err != nil {
 		t.Fatal(err)
 	}
-	if err := fsops.AtomicWrite(path, []byte("replacement"), 0600); err == nil {
-		t.Fatal("temp created after validation was accepted")
+	w, err := fsops.PrepareAtomicWrite(path, []byte("replacement"), 0600)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for p, want := range map[string]string{path: "original", victim: "untouched"} {
+	defer w.Close()
+	if err := w.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]string{path: "replacement", victim: "untouched"} {
 		got, err := os.ReadFile(p)
 		if err != nil || string(got) != want {
 			t.Errorf("%s changed: %q (%v)", p, got, err)

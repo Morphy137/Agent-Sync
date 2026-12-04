@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestAtomicOperationsRejectTempHardlink(t *testing.T) {
+func TestAtomicOperationsNeverWriteThroughTempHardlink(t *testing.T) {
 	for _, copyFile := range []bool{false, true} {
 		t.Run(map[bool]string{false: "write", true: "copy"}[copyFile], func(t *testing.T) {
 			dir := t.TempDir()
@@ -28,10 +28,10 @@ func TestAtomicOperationsRejectTempHardlink(t *testing.T) {
 			} else {
 				err = fsops.AtomicWrite(dst, []byte("replacement"), 0600)
 			}
-			if err == nil {
-				t.Error("existing temp hardlink accepted")
+			if err != nil {
+				t.Errorf("existing temp hardlink blocked the write: %v", err)
 			}
-			for p, want := range map[string]string{victim: "untouched", dst: "original"} {
+			for p, want := range map[string]string{victim: "untouched", dst: "replacement"} {
 				got, e := os.ReadFile(p)
 				if e != nil || string(got) != want {
 					t.Errorf("%s changed: %q (%v)", p, got, e)
