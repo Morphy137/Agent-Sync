@@ -65,7 +65,8 @@
       "view_diff_for": "View changes in {path}"
     },
     "diff": {
-      "title": "Incoming changes · {name}"
+      "title": "Incoming changes · {name}",
+      "note": "These changes arrive when you update the subscription."
     },
     "remove": {
       "title": "Remove {name}?",

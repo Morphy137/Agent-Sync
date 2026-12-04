@@ -245,6 +245,9 @@ describe("RulesView.svelte", () => {
       right: "b\n",
       binary: false,
       transform: false,
+      changed: "both",
+      leftSide: { role: "repository", name: "", path: "C:/r/a", exists: true, modTime: "", hash: "l" },
+      rightSide: { role: "this_pc", name: "Claude", path: "C:/c/a", exists: true, modTime: "", hash: "r" },
     });
     mockApi.resolveRuleFile.mockResolvedValue(undefined);
     const { findByRole, findByText } = render(RulesView);
@@ -252,13 +255,15 @@ describe("RulesView.svelte", () => {
     await fireEvent.click(await findByRole("button", { name: "Review CLAUDE.md" }));
     expect(mockApi.getRuleDiff).toHaveBeenCalledWith("r_1", "d_1", "CLAUDE.md");
 
-    await fireEvent.click(await findByText("Use source"));
+    await fireEvent.click(await findByText("Replace the file in Claude with the one from the repository"));
     await waitFor(() => expect(mockApi.resolveRuleFile).toHaveBeenCalled());
     expect(mockApi.resolveRuleFile.mock.calls[0][0]).toMatchObject({
       ruleId: "r_1",
       destId: "d_1",
       relPath: "CLAUDE.md",
       choice: "use_source",
+      expectedSourceHash: "l",
+      expectedTargetHash: "r",
     });
   });
 });

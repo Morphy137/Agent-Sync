@@ -2,24 +2,116 @@
   "diff": {
     "title": "Comparar cambios",
     "loading": "Cargando diferencias...",
-    "binary": "Este archivo no se puede comparar. Elige una versión o ábrelo.",
+    "binary": "Este archivo no se puede mostrar línea por línea. Puedes elegir una versión.",
     "identical": "Ambas versiones son idénticas.",
+    "missing_vs_empty": "Un archivo está vacío y el otro no existe.",
     "line_endings_only": "Solo cambian los finales de línea CRLF/LF; el texto no cambia.",
     "no_final_newline": "Sin salto de línea al final del archivo",
     "line_endings_normalized": "Los finales de línea CRLF/LF se comparan como equivalentes.",
-    "summary": "{added} añadidas · {removed} eliminadas",
-    "legend": "Izquierda: {left} · Derecha: {right}",
-    "transform_notice": "Izquierda: lo que escribiría AgentSync. Derecha: archivo actual.",
+    "transform_notice": "La primera versión es lo que escribiría AgentSync. El resto del archivo se conserva.",
     "edit_button": "Editar versión combinada",
     "edit_cancel": "Volver a la comparación",
-    "edit_save": "Guardar versión editada",
     "edit_label": "Contenido combinado",
-    "labels": {
-      "source": "Origen",
-      "destination": "Destino",
+    "body_label": "Diferencias",
+    "keep_question": "¿Qué versión quieres conservar?",
+    "choose_blocks": "Elegir por bloques",
+    "pick_label": "Versión que se conserva en el cambio {position}",
+    "change_position": "Cambio {position} de {total}",
+    "show_unchanged": "Mostrar {count} líneas sin cambios",
+    "no_lines_here": "Sin líneas aquí",
+    "more_options": "Más opciones",
+    "home_folder": "Carpeta personal",
+    "role_with_name": "{role} · {name}",
+    "no_file": "Aquí no hay ningún archivo",
+    "modified_at": "Modificado: {date}",
+    "date_unknown": "Fecha desconocida",
+    "roles": {
       "repository": "Repositorio",
-      "local": "Este PC",
-      "remote": "Remoto"
+      "this_pc": "Este PC",
+      "server": "Servidor"
+    },
+    "of": {
+      "repository": "del repositorio",
+      "this_pc": "de este PC",
+      "server": "del servidor",
+      "named": "de {name}"
+    },
+    "to": {
+      "repository": "al repositorio",
+      "this_pc": "a este PC",
+      "server": "al servidor",
+      "named": "a {name}"
+    },
+    "outcome": {
+      "replace": "Reemplazar el archivo {target} con el {source}",
+      "create": "Copiar el archivo {source} {target}",
+      "delete": "Eliminar el archivo {target}",
+      "merge_both": "Guardar la combinación en los dos archivos",
+      "merge_one": "Guardar la combinación {target}"
+    },
+    "preview": {
+      "in_file": "{name}: {text}",
+      "remove_one": "se quitará {count} línea",
+      "remove_other": "se quitarán {count} líneas",
+      "add_one": "se añadirá {count} línea",
+      "add_other": "se añadirán {count} líneas",
+      "and_add_one": "se añadirá {count}",
+      "and_add_other": "se añadirán {count}",
+      "remove_and_add": "{remove} y {add}",
+      "same_text": "el texto no cambiará",
+      "created": "se creará el archivo",
+      "deleted": "se eliminará el archivo",
+      "kept": "el archivo no cambiará"
+    },
+    "legend": {
+      "added": "Queda",
+      "removed": "Se quita"
+    },
+    "line": {
+      "added": "Queda:",
+      "removed": "Se quita:"
+    },
+    "layout": {
+      "label": "Disposición",
+      "split": "Lado a lado",
+      "stacked": "Una columna"
+    },
+    "nav": {
+      "files": "Archivos",
+      "changes": "Cambios",
+      "previous_file": "Archivo anterior",
+      "next_file": "Archivo siguiente",
+      "file_position": "Archivo {position} de {total}",
+      "previous_change": "Cambio anterior (Alt+Arriba)",
+      "next_change": "Cambio siguiente (Alt+Abajo)",
+      "change_count_one": "{count} cambio",
+      "change_count_other": "{count} cambios"
+    },
+    "badge": {
+      "missing": "No existe",
+      "deleted": "Eliminado aquí",
+      "empty": "Vacío",
+      "modified": "Modificado aquí",
+      "newest": "Más reciente",
+      "newer_date": "Fecha posterior"
+    },
+    "badge_hint": {
+      "missing": "No hay ningún archivo en este lugar",
+      "deleted": "Existía la última vez que se sincronizó",
+      "empty": "El archivo existe, pero no tiene texto",
+      "modified": "Cambió desde la última sincronización",
+      "newest": "Es la única versión que cambió desde la última sincronización",
+      "newer_date": "Su fecha es posterior, pero eso solo no la convierte en la versión correcta"
+    },
+    "changed": {
+      "one": "Solo cambió la versión «{name}» desde la última sincronización.",
+      "deleted": "El archivo de «{name}» se eliminó después de la última sincronización.",
+      "both": "Las dos versiones cambiaron desde la última sincronización.",
+      "none": "Ninguna versión cambió desde la última sincronización.",
+      "unknown": "Estos archivos nunca se han sincronizado: no se sabe cuál cambió."
     }
+  },
+  "errors": {
+    "file_changed": "{path} cambió mientras lo revisabas. Recarga la comparación y decide de nuevo."
   }
 }

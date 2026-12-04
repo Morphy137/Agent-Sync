@@ -1,4 +1,7 @@
-import { diffLines } from "diff";
+import { diffLines, type ChangeObject } from "diff";
+
+/** Very different big files give up matching lines after this long and show as fully replaced. */
+const DIFF_TIMEOUT_MS = 2000;
 
 export type DiffRowKind = "context" | "added" | "removed";
 
@@ -23,6 +26,15 @@ function splitLines(value: string): string[] {
   return lines;
 }
 
+function compareLines(left: string, right: string): ChangeObject<string>[] {
+  const changes = diffLines(left, right, { stripTrailingCr: true, timeout: DIFF_TIMEOUT_MS });
+  if (changes) return changes;
+  return [
+    { value: left.replaceAll("\r\n", "\n"), removed: true, added: false, count: 1 },
+    { value: right.replaceAll("\r\n", "\n"), removed: false, added: true, count: 1 },
+  ];
+}
+
 /** Builds unified rows, treating CRLF/LF as equivalent but retaining whitespace and EOF changes.
  * `identical` describes displayed text; callers must compare the inputs for byte equality.
  */
@@ -34,7 +46,7 @@ export function buildLineDiff(left: string, right: string): DiffSummary {
   let removed = 0;
 
   // Normalize before matching, not after: otherwise CRLF/LF marks every line changed.
-  for (const change of diffLines(left, right, { stripTrailingCr: true })) {
+  for (const change of compareLines(left, right)) {
     for (const text of splitLines(change.value)) {
       if (change.added) {
         rows.push({ kind: "added", oldLine: null, newLine: newLine++, text });

@@ -4,16 +4,16 @@
   import { onDestroy, untrack } from "svelte";
   import { ChevronRight, GripVertical, RefreshCw, X } from "@lucide/svelte";
   import { rules, type rulesync } from "../../../wailsjs/go/models";
-  import { api, type RuleScope } from "../api";
+  import { api, parseError, type RuleScope } from "../api";
   import { appState } from "../stores/appState.svelte";
   import { t } from "../i18n";
-  import type { DiffAction, FileDiff } from "../diff/types";
+  import { fileNavigation, type DiffMenuAction, type FileDiff, type Side } from "../diff/types";
   import Button from "../components/Button.svelte";
   import Input from "../components/Input.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import Modal from "../components/Modal.svelte";
   import Spinner from "../components/Spinner.svelte";
-  import DiffModal from "../components/DiffModal.svelte";
+  import DiffModal from "../components/diff/DiffModal.svelte";
   import RuleCard from "../components/rules/RuleCard.svelte";
   import CollisionList from "../components/rules/CollisionList.svelte";
   import { categoryColor, categoryIcon, categoryLabel } from "../components/rules/categories";
@@ -32,6 +32,7 @@
   const SEARCH_ESCAPE_KEY = "Escape";
   const CATEGORY_STORAGE_PREFIX = "agentsync_collapsed_categories:";
   const UNCATEGORIZED = "uncategorized";
+  const FILE_CHANGED = "file_changed";
   const CATEGORY_ORDER_PREFIX = "agentsync_category_order:";
   const RULE_ORDER_PREFIX = "agentsync_rule_order:";
   const DRAG_THRESHOLD_PX = 6;
@@ -52,6 +53,7 @@
   let deleteTarget = $state<rulesync.RuleStatus | null>(null);
   let deleting = $state(false);
   let review = $state<ReviewState | null>(null);
+  let reviewRequest = 0;
   /** The viewer lives here, outside the cards: a card's containment would trap its fixed overlay. */
   let viewer = $state<{ rule: rules.Rule; path: string } | null>(null);
 
@@ -492,16 +494,23 @@
     }
   }
 
+  function closeReview() {
+    reviewRequest++;
+    review = null;
+  }
+
   async function openReview(
     status: rulesync.RuleStatus,
     destId: string,
     file: rulesync.FileStatus
   ) {
+    const request = ++reviewRequest;
     review = { status, destId, file, diff: null, loading: true, busy: false };
     try {
       const diff = await api.getRuleDiff(status.rule.id, destId, file.relPath);
-      if (review && review.file === file) review = { ...review, diff, loading: false };
+      if (request === reviewRequest) review = { ...review, diff, loading: false };
     } catch (err) {
+      if (request !== reviewRequest) return;
       appState.showError(err);
       review = null;
     }
@@ -517,14 +526,18 @@
         destId: current.destId,
         relPath: current.file.relPath,
         choice,
+        expectedSourceHash: current.diff?.leftSide.hash,
+        expectedTargetHash: current.diff?.rightSide.hash,
         ...(content !== undefined ? { content } : {}),
       });
       appState.addToast("success", t("rules.toast.resolved", { file: current.file.relPath }));
-      review = null;
+      closeReview();
       await load();
     } catch (err) {
       appState.showError(err);
-      if (review) review = { ...review, busy: false };
+      if (parseError(err).code === FILE_CHANGED) {
+        await openReview(current.status, current.destId, current.file);
+      } else if (review) review = { ...review, busy: false };
     }
   }
 
@@ -535,33 +548,57 @@
     review ? canWriteBack(review.status.rule, reviewDestination) : false
   );
 
-  const reviewActions = $derived.by((): DiffAction[] => {
-    if (!review) return [];
-    const busy = review.busy || review.loading;
-    const actions: DiffAction[] = [
-      {
-        label: t("rules.review.keep_local"),
-        variant: "ghost",
-        disabled: busy,
-        onclick: () => resolve(RESOLUTION.keepLocal),
-      },
-    ];
-    if (reviewWritable) {
-      actions.push({
-        label: t("rules.review.use_target"),
-        variant: "secondary",
-        disabled: busy,
-        onclick: () => resolve(RESOLUTION.useTarget),
-      });
-    }
-    actions.push({
-      label: t("rules.review.use_source"),
-      variant: "primary",
-      disabled: busy,
-      onclick: () => resolve(RESOLUTION.useSource),
-    });
-    return actions;
+  /** Every file waiting for a decision, in the order the cards show them. */
+  const reviewQueue = $derived(
+    groups.flatMap((group) =>
+      group.statuses.flatMap((status) =>
+        status.destinations.flatMap((dest) =>
+          (dest.files ?? [])
+            .filter((file) =>
+              needsReview(
+                file.status,
+                status.rule,
+                status.rule.destinations.find((item) => item.id === dest.destId)
+              )
+            )
+            .map((file) => ({ status, destId: dest.destId, file }))
+        )
+      )
+    )
+  );
+  const reviewFiles = $derived(
+    review
+      ? fileNavigation(
+          reviewQueue,
+          reviewQueue.findIndex(
+            (item) =>
+              item.status.rule.id === review?.status.rule.id &&
+              item.destId === review?.destId &&
+              item.file.relPath === review?.file.relPath
+          ),
+          (item) => openReview(item.status, item.destId, item.file)
+        )
+      : undefined
+  );
+  const reviewChoices = $derived.by((): Side[] => {
+    if (!review?.diff) return [];
+    return reviewWritable && review.diff.rightSide.exists ? ["left", "right"] : ["left"];
   });
+  const reviewMenu = $derived.by((): DiffMenuAction[] =>
+    review && reviewDestination
+      ? [
+          {
+            label: t("rules.review.stop_sync"),
+            confirmText: t("rules.review.stop_sync_confirm", {
+              file: review.file.relPath,
+              destination: destinationLabel(reviewDestination),
+            }),
+            confirmLabel: t("rules.review.stop_sync_button"),
+            onconfirm: () => resolve(RESOLUTION.keepLocal),
+          },
+        ]
+      : []
+  );
 
   const reviewSubtitle = $derived(
     review && reviewDestination
@@ -810,9 +847,14 @@
   subtitle={reviewSubtitle}
   diff={review?.diff ?? null}
   loading={review?.loading ?? false}
-  actions={reviewActions}
-  onsaveEdited={reviewWritable ? (content) => resolve(RESOLUTION.custom, content) : undefined}
-  onclose={() => (review = null)}
+  busy={review?.busy ?? false}
+  choices={reviewChoices}
+  onkeep={(side) => resolve(side === "left" ? RESOLUTION.useSource : RESOLUTION.useTarget)}
+  onmerge={reviewWritable ? (content) => resolve(RESOLUTION.custom, content) : undefined}
+  note={t("rules.review.backup_note")}
+  menu={reviewMenu}
+  files={reviewFiles}
+  onclose={closeReview}
 />
 
 <style>
