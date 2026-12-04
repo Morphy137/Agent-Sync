@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -87,8 +88,12 @@ type Orchestrator struct {
 	ManagedRepoPaths []string
 }
 
-// isManagedRepoPath reports whether a repo-relative path belongs to a sync rule.
+// isManagedRepoPath reports whether Sync commits a repo-relative path: it belongs to a sync rule, or it
+// is a .gitignore file, which the app edits too.
 func (o *Orchestrator) isManagedRepoPath(repoPath string) bool {
+	if path.Base(repoPath) == gitops.GitignoreFileName {
+		return true
+	}
 	for _, managed := range o.ManagedRepoPaths {
 		trimmed := strings.TrimSuffix(managed, "/")
 		if repoPath == trimmed || strings.HasPrefix(repoPath, trimmed+"/") {
@@ -201,16 +206,13 @@ func (o *Orchestrator) planSync(cfg *config.Config, st *state.State, fetchOfflin
 
 	// 1. Check git status porcelain and incoming changed files if repository
 	if isRepo && runner != nil {
-		changes, err := runner.StatusPorcelain()
+		pending, err := runner.PendingPaths()
 		if err == nil {
-			for _, ch := range changes {
-				if ch.Path == ".gitignore" {
-					continue
-				}
-				if o.isManagedRepoPath(ch.Path) {
-					plan.CommitPreview = append(plan.CommitPreview, ch.Path)
+			for _, repoPath := range pending {
+				if o.isManagedRepoPath(repoPath) {
+					plan.CommitPreview = append(plan.CommitPreview, repoPath)
 				} else {
-					plan.DirtyOutside = append(plan.DirtyOutside, ch.Path)
+					plan.DirtyOutside = append(plan.DirtyOutside, repoPath)
 				}
 			}
 		}
