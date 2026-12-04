@@ -58,8 +58,9 @@
 
   .title-group {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-3);
+    column-gap: var(--space-3);
     min-width: 0;
   }
 
@@ -74,9 +75,7 @@
   .view-summary {
     font-size: var(--text-xs);
     color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
 
   .header-actions {

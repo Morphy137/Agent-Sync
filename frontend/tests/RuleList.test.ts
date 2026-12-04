@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { tick } from "svelte";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import RuleCard from "../src/lib/components/rules/RuleCard.svelte";
 import { setLocale } from "../src/lib/i18n";
@@ -321,4 +322,47 @@ describe("Compact rule list", () => {
     await fireEvent.click(getByRole("menuitem", { name: "Edit" }));
     expect(onedit).toHaveBeenCalledOnce();
   });
+
+  it("moves focus into the menu, navigates with the keyboard and returns focus on Escape", async () => {
+    const { getByRole, queryByRole } = renderRule();
+    const menuButton = getByRole("button", { name: "More options for Agent instructions" });
+    menuButton.focus();
+    await fireEvent.click(menuButton);
+    await tick();
+    const items = getAllByRoleIn(getByRole("menu"));
+    expect(document.activeElement).toBe(items[0]);
+    await fireEvent.keyDown(items[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+    await fireEvent.keyDown(items[1], { key: "End" });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    await fireEvent.keyDown(items[items.length - 1], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[0]);
+    await fireEvent.keyDown(items[0], { key: "ArrowUp" });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    await fireEvent.keyDown(items[items.length - 1], { key: "Home" });
+    expect(document.activeElement).toBe(items[0]);
+    await fireEvent.keyDown(items[0], { key: "Escape" });
+    expect(queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(menuButton);
+  });
+
+  it("returns focus to the trigger after choosing a menu item", async () => {
+    const { getByRole } = renderRule();
+    const menuButton = getByRole("button", { name: "More options for Agent instructions" });
+    await fireEvent.click(menuButton);
+    await tick();
+    await fireEvent.click(getByRole("menuitem", { name: "Duplicate" }));
+    expect(document.activeElement).toBe(menuButton);
+  });
+
+  it("names the state of the rule with a shape and not only a color", () => {
+    const { getByRole } = renderRule();
+    const state = getByRole("img", { name: /changed on both sides/i });
+    expect(state.querySelector("svg")).not.toBeNull();
+    expect(state.querySelector(".dot-conflict")).not.toBeNull();
+  });
 });
+
+function getAllByRoleIn(menu: HTMLElement): HTMLElement[] {
+  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+}

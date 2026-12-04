@@ -49,7 +49,7 @@
     "creating": "Creating repository..."
   },
   "titlebar": {
-    "check_remote": "Check for remote changes",
+    "check_remote": "Check the repository for new changes",
     "sync_button": "Sync",
     "settings_button": "Settings",
     "change_root": "Change repository root",

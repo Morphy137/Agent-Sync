@@ -226,6 +226,7 @@
       <IconButton
         label={t("subscriptions.card.remove_for", { name: subscription.name })}
         disabled={busy}
+        danger
         onclick={onremove}
       >
         <Trash2 size={16} />
@@ -382,7 +383,7 @@
   }
 
   .dates dt {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-subtle);
     text-transform: uppercase;
     letter-spacing: 0.04em;

@@ -353,7 +353,7 @@
     flex-shrink: 0;
     min-width: 72px;
     text-align: center;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     padding: 1px var(--space-2);
     border-radius: var(--radius-xs);

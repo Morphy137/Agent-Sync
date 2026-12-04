@@ -230,7 +230,7 @@
       <Button variant="ghost" size="sm" onclick={() => (removing = null)}>
         {t("common.cancel")}
       </Button>
-      <Button variant="primary" size="sm" onclick={confirmRemove}>{t("locations.remove")}</Button>
+      <Button variant="danger" size="sm" onclick={confirmRemove}>{t("locations.remove")}</Button>
     </div>
   </div>
 </Modal>

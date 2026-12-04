@@ -394,7 +394,7 @@
     padding: 1px var(--space-2);
     border-radius: var(--radius-sm);
     background-color: var(--surface);
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-muted);
   }
 
@@ -432,7 +432,7 @@
   .flow-label {
     flex-shrink: 0;
     min-width: 36px;
-    font-size: 11px;
+    font-size: var(--text-xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--text-subtle);

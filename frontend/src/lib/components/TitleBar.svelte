@@ -8,7 +8,7 @@
     TriangleAlert,
     CloudOff,
     Settings,
-    RefreshCw,
+    Search,
     ChevronDown,
     Minus,
     Square,
@@ -132,7 +132,7 @@
         onclick={oncheckRemote}
       >
         <span class="check-icon" class:spinning={appState.isChecking}>
-          <RefreshCw size={16} />
+          <Search size={16} />
         </span>
       </IconButton>
 
@@ -304,12 +304,12 @@
   }
 
   .check-icon.spinning {
-    animation: spin 0.9s linear infinite;
+    animation: check-pulse 0.9s ease-in-out infinite;
   }
 
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
+  @keyframes check-pulse {
+    50% {
+      opacity: 0.35;
     }
   }
 

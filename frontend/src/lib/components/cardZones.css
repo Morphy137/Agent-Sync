@@ -5,20 +5,20 @@
  */
 :root {
   --card-zone-gap: 6px;
-  --card-zone-dot: 10px;
+  --card-zone-dot: 16px;
   --card-zone-icon: 32px;
   --card-zone-toggle: 40px;
-  --card-zone-expand: 40px;
+  --card-zone-expand: 56px;
   --card-zone-chip: 96px;
   --card-zone-dest-chip: 80px;
   --card-zone-arrow: 12px;
   /* Mode badge, or the Review button on rows that need review. */
   --card-zone-mode: 100px;
   /* The mode zone in compact tiers, where it only holds the Review button. */
-  --card-zone-review: 56px;
+  --card-zone-review: 76px;
   --card-zone-status: 150px;
   --card-zone-tags: 260px;
-  --card-zone-tags-compact: 130px;
+  --card-zone-tags-compact: 172px;
   --card-zone-alias-compact: 96px;
   --card-zone-usage-compact: 136px;
   --card-zone-alias: 120px;

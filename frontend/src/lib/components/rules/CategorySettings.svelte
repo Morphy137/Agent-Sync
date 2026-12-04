@@ -249,7 +249,7 @@
     </p>
     <div class="actions">
       <Button size="sm" onclick={() => (removing = null)}>{t("common.cancel")}</Button>
-      <Button size="sm" variant="primary" loading={saving} onclick={remove}
+      <Button size="sm" variant="danger" loading={saving} onclick={remove}
         >{t("rules.categories.delete")}</Button
       >
     </div>
