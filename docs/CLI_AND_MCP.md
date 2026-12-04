@@ -269,7 +269,9 @@ The GUI, any number of CLI invocations and MCP servers can run at the same time:
   newer data with a stale in-memory copy.
 - The open GUI polls the same files every 2 s (`Service.WatchExternalChanges`) and refreshes its views
   (`rules:changed`, `status:changed`) when the CLI or MCP server changed something.
-- Long operations (a sync with network access) make other processes wait until they finish.
+- Fetches (plan, sync, subscription checks and updates) hold only a per-repository file lock
+  (`<configDir>/repo-<hash>.lock`), so other operations keep working while the network is slow. Operations
+  that write to a remote (a sync that pushes, connecting a remote) or clone make other processes wait.
 
 ---
 
