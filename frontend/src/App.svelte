@@ -4,6 +4,7 @@
   import type { orchestrator } from "../wailsjs/go/models";
   import { api, parseError } from "./lib/api";
   import { appState } from "./lib/stores/appState.svelte";
+  import { summarizeSyncResult } from "./lib/stores/syncResult";
   import { t } from "./lib/i18n";
   import TitleBar from "./lib/components/TitleBar.svelte";
   import StatusBar from "./lib/components/StatusBar.svelte";
@@ -103,10 +104,12 @@
     try {
       appState.isSyncing = true;
       const fingerprint = appState.statusPlan?.fingerprint || "";
-      await api.executeSync(fingerprint, resolutions);
+      const result = await api.executeSync(fingerprint, resolutions);
       appState.previewModalOpen = false;
       await appState.refreshAll();
-      appState.addToast("success", t("toasts.sync_success"));
+      const { synced, skipped } = summarizeSyncResult(result);
+      if (skipped > 0) appState.addSyncReview(synced, skipped);
+      else appState.addToast("success", t("toasts.sync_success"));
     } catch (err) {
       const parsed = parseError(err);
       appState.showError(err);
@@ -262,7 +265,11 @@
     onchangeRoot={handleSelectRoot}
   >
     {#snippet notifications()}
-      <NotificationCenter items={allNotifications} />
+      <NotificationCenter
+        items={allNotifications}
+        ondismiss={(id) => appState.dismissAlert(id)}
+        onclear={() => appState.clearAlerts()}
+      />
     {/snippet}
   </TitleBar>
 

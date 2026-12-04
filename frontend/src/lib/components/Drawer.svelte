@@ -4,32 +4,39 @@
   import IconButton from "./IconButton.svelte";
   import { t } from "../i18n";
   import { overlay } from "./overlay";
+  import { backdropDismiss, confirmDiscard } from "./dismiss";
 
   interface Props {
     open: boolean;
     title: string;
     onclose: () => void;
+    /** True while the dialog holds unsaved input: closing then asks for confirmation first. */
+    dirty?: boolean;
     children?: Snippet;
   }
 
-  let { open, title, onclose, children }: Props = $props();
+  let { open, title, onclose, dirty = false, children }: Props = $props();
+
+  function requestClose() {
+    if (confirmDiscard(dirty)) onclose();
+  }
+
+  const backdrop = backdropDismiss(() => requestClose());
 </script>
 
 {#if open}
-  <div class="backdrop" onclick={onclose} role="presentation">
-    <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div class="backdrop" {...backdrop} role="presentation">
     <div
       class="drawer"
-      onclick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
       aria-label={title}
       tabindex="-1"
-      use:overlay={() => onclose()}
+      use:overlay={() => requestClose()}
     >
       <header class="drawer-header">
         <h2 class="drawer-title">{title}</h2>
-        <IconButton label={t("common.close")} onclick={onclose}>
+        <IconButton label={t("common.close")} onclick={requestClose}>
           <X size={18} />
         </IconButton>
       </header>

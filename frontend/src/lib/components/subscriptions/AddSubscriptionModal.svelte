@@ -58,7 +58,12 @@
   }
 </script>
 
-<Modal {open} title={t("subscriptions.add.title")} onclose={handleClose}>
+<Modal
+  {open}
+  title={t("subscriptions.add.title")}
+  dirty={!adding && (trimmedUrl !== "" || name.trim() !== "")}
+  onclose={handleClose}
+>
   <form class="add-form" onsubmit={handleSubmit} novalidate>
     <p class="intro">{t("subscriptions.add.intro")}</p>
 

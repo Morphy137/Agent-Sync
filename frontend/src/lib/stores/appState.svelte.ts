@@ -140,6 +140,8 @@ class AppState {
             variant: "info",
             title: t("notifications.resolved_title", { title: old.title }),
             message: old.message,
+            at: Date.now(),
+            dismissible: true,
           },
         ];
       }
@@ -229,16 +231,36 @@ class AppState {
     }
   }
 
+  /**
+   * Adds an alert to the bell. An identical message that is already listed is shown again
+   * (fresh id so its popup reappears) with its counter and time updated instead of being dropped.
+   */
+  private pushAlert(variant: "error" | "warning", title: string, message: string) {
+    const previous = this.alertNotifications.find(
+      (item) => item.variant === variant && item.message === message
+    );
+    const id = `alert_${Math.random().toString(36).slice(2, 9)}`;
+    const alert: AppNotification = {
+      id,
+      variant,
+      title,
+      message,
+      count: (previous?.count ?? 0) + 1,
+      at: Date.now(),
+      dismissible: true,
+    };
+    this.alertNotifications = [
+      ...this.alertNotifications.filter((item) => item !== previous),
+      alert,
+    ];
+  }
+
   addToast(type: "success" | "error" | "info", message: string) {
-    const id = Math.random().toString(36).slice(2, 9);
     if (type === "error") {
-      if (this.alertNotifications.some((item) => item.message === message)) return;
-      this.alertNotifications = [
-        ...this.alertNotifications,
-        { id: `alert_${id}`, variant: "warning", title: t("notifications.error_title"), message },
-      ];
+      this.pushAlert("error", t("notifications.error_title"), message);
       return;
     }
+    const id = Math.random().toString(36).slice(2, 9);
     this.toasts = [...this.toasts, { id, type, message }];
     setTimeout(() => {
       this.dismissToast(id);
@@ -249,16 +271,51 @@ class AppState {
   addNotice(idPrefix: string, title: string, message: string) {
     const id = `${idPrefix}_${Math.random().toString(36).slice(2, 9)}`;
     const kept = this.alertNotifications.filter((item) => !item.id.startsWith(`${idPrefix}_`));
-    this.alertNotifications = [...kept, { id, variant: "info", title, message }];
+    this.alertNotifications = [
+      ...kept,
+      { id, variant: "info", title, message, at: Date.now(), dismissible: true },
+    ];
   }
 
   addWarning(message: string) {
-    if (this.alertNotifications.some((item) => item.message === message)) return;
-    const id = Math.random().toString(36).slice(2, 9);
+    this.pushAlert("warning", t("notifications.warning_title"), message);
+  }
+
+  /** Sync finished but some items were skipped: say so and offer to open the review. */
+  addSyncReview(synced: number, skipped: number) {
+    const id = `sync_review_${Math.random().toString(36).slice(2, 9)}`;
+    const kept = this.alertNotifications.filter((item) => !item.id.startsWith("sync_review_"));
     this.alertNotifications = [
-      ...this.alertNotifications,
-      { id: `alert_${id}`, variant: "warning", title: t("notifications.warning_title"), message },
+      ...kept,
+      {
+        id,
+        variant: "warning",
+        title: t("notifications.sync_review_title"),
+        message: t(`notifications.sync_review_message_${synced === 1 ? "one" : "other"}`, {
+          synced,
+          skipped,
+        }),
+        at: Date.now(),
+        dismissible: true,
+        actions: [
+          {
+            label: t("notifications.sync_review_action"),
+            primary: true,
+            onclick: () => {
+              this.navigate("rules");
+            },
+          },
+        ],
+      },
     ];
+  }
+
+  dismissAlert(id: string) {
+    this.alertNotifications = this.alertNotifications.filter((item) => item.id !== id);
+  }
+
+  clearAlerts() {
+    this.alertNotifications = [];
   }
 
   dismissToast(id: string) {
