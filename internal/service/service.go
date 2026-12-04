@@ -74,27 +74,22 @@ type Service struct {
 	fileDialog   func(title, defaultDir string) (string, error)
 	filesDialog  func(title, defaultDir string) ([]string, error)
 	subUpdates   map[string]subscriptions.UpdateInfo
+	// cfgErr and stErr are set while the file on disk is unreadable.
+	cfgErr       error
+	stErr        error
+	loadWarnings []LoadWarning
 }
 
 // New creates a new Service, loading config and state into memory. The Service coordinates with
 // other AgentSync processes (GUI, CLI, MCP server) through a file lock in the config dir.
 func New(emitFunc func(eventName string, data any)) *Service {
-	cfg, err := config.Load()
-	if err != nil || cfg == nil {
-		cfg = config.DefaultConfig()
-	}
-	st, err := state.Load()
-	if err != nil || st == nil {
-		st = state.NewState()
-	}
-
 	svc := &Service{
-		cfg:        cfg,
-		st:         st,
 		orch:       orchestrator.New(),
 		subUpdates: make(map[string]subscriptions.UpdateInfo),
 		emitFunc:   emitFunc,
 	}
+	svc.loadConfigLocked()
+	svc.loadStateLocked()
 	svc.enableSharedMode()
 	svc.migrateLegacyData()
 	return svc
@@ -106,6 +101,10 @@ func New(emitFunc func(eventName string, data any)) *Service {
 func (s *Service) migrateLegacyData() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Without the real config and state the migration would drop data it cannot see.
+	if s.loadErrorLocked() != nil {
+		return
+	}
 	_ = s.migrateLegacyConnectionsLocked()
 }
 
@@ -140,6 +139,7 @@ func (s *Service) ReloadFromDisk() error {
 	}
 	s.cfg = cfg
 	s.st = st
+	s.cfgErr, s.stErr = nil, nil
 	_ = s.migrateLegacyConnectionsLocked()
 	return nil
 }
@@ -377,6 +377,10 @@ func (s *Service) ExecuteSync(fingerprint string, resolutions []orchestrator.Con
 
 	// Rules run after pull so they distribute the freshest repo content; captures are committed and pushed.
 	if err := s.syncRulesAfterGitLocked(res); err != nil {
+		if apperr.HasCode(err, apperr.SyncPartial) {
+			s.emitStatusLocked()
+			s.emitRulesChangedLocked()
+		}
 		return nil, err
 	}
 

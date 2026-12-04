@@ -116,18 +116,13 @@ func Load() (*Config, error) {
 	configDir := GetConfigDir()
 	configPath := filepath.Join(configDir, ConfigFileName)
 
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			cfg := DefaultConfig()
-			return cfg, nil
-		}
-		return nil, apperr.Wrap(apperr.WriteFailed, err)
-	}
-
 	cfg := DefaultConfig()
-	if err := json.Unmarshal(data, cfg); err != nil {
-		return nil, apperr.Wrap(apperr.WriteFailed, err)
+	found, err := ReadDataFile(configPath, apperr.ConfigUnreadable, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return cfg, nil
 	}
 
 	// Apply defaults if zero values exist
@@ -169,6 +164,9 @@ func Save(cfg *Config) error {
 	}
 
 	configPath := filepath.Join(configDir, ConfigFileName)
+	if err := GuardOverwrite(configPath, apperr.ConfigUnreadable, &Config{}); err != nil {
+		return err
+	}
 	return fsops.AtomicWrite(configPath, data, fsops.DefaultFilePerms)
 }
 

@@ -94,6 +94,10 @@ export function GetGitignore() {
   return window['go']['main']['App']['GetGitignore']();
 }
 
+export function GetLoadWarnings() {
+  return window['go']['main']['App']['GetLoadWarnings']();
+}
+
 export function GetRecognizersPath() {
   return window['go']['main']['App']['GetRecognizersPath']();
 }

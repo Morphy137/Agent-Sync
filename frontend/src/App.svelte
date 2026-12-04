@@ -25,6 +25,7 @@
   import FilesView from "./lib/views/FilesView.svelte";
   import SubscriptionsView from "./lib/views/SubscriptionsView.svelte";
   import LocationsView from "./lib/views/LocationsView.svelte";
+  import { showLoadWarning } from "./lib/loadWarnings";
   import RuleEditorModal from "./lib/components/rules/RuleEditorModal.svelte";
   import ConnectRemoteModal from "./lib/components/remote/ConnectRemoteModal.svelte";
   import RepoChangesModal from "./lib/components/remote/RepoChangesModal.svelte";
@@ -39,7 +40,12 @@
   let repoChangesOpen = $state(false);
 
   onMount(() => {
-    appState.loadInitialData();
+    void appState
+      .loadInitialData()
+      .then(() => api.getLoadWarnings())
+      .then((warnings) => warnings?.forEach(showLoadWarning))
+      .catch((err) => appState.showError(err));
+    EventsOn("load:warning", showLoadWarning);
 
     EventsOn("status:changed", (payload: orchestrator.SyncPlan) => {
       appState.handleStatusChanged(payload);

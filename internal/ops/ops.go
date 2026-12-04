@@ -40,6 +40,10 @@ func NewDefault() *API {
 	return New(service.New(nil))
 }
 
+// LoadError reports that the config or state file exists but cannot be used. Headless callers must
+// not run any operation then: it would act on default settings.
+func (a *API) LoadError() error { return a.svc.LoadError() }
+
 // Language returns the UI language stored in the config ("system", "en" or "es").
 func (a *API) Language() string {
 	cfg, err := a.svc.GetConfig()

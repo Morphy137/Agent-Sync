@@ -22,6 +22,9 @@ import (
 // ServerName is the implementation name reported to MCP clients.
 const ServerName = "agentsync"
 
+// methodCallTool is the MCP request that runs a tool.
+const methodCallTool = "tools/call"
+
 // Instructions tells the model how the tools fit together.
 const Instructions = `AgentSync keeps agent configuration (AGENTS.md/CLAUDE.md instructions, skills, MCP configs, any file or folder) in one git repository and copies it to many places on this PC through "rules".
 A rule = one source (file/folder in the repo, on this PC, or in a subscription) -> N destinations. Each destination is a location alias (a named folder on this PC such as home, claude, codex) plus a relative path with the final name.
@@ -46,8 +49,22 @@ type Server struct {
 func New(api *ops.API, version string) *Server {
 	impl := &mcp.Implementation{Name: ServerName, Title: "AgentSync", Version: version}
 	s := &Server{api: api, mcp: mcp.NewServer(impl, &mcp.ServerOptions{Instructions: Instructions})}
+	s.mcp.AddReceivingMiddleware(s.refuseWithoutSettings)
 	s.registerTools()
 	return s
+}
+
+// refuseWithoutSettings fails every tool call while the user's config or state is unreadable, so
+// no agent works on default settings. Calls succeed again once the file is repaired.
+func (s *Server) refuseWithoutSettings(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		if method == methodCallTool {
+			if err := s.api.LoadError(); err != nil {
+				return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: err.Error()}}}, nil
+			}
+		}
+		return next(ctx, method, req)
+	}
 }
 
 // MCP returns the underlying SDK server (used by tests to connect in-memory transports).

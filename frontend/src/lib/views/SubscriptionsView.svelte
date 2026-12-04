@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { warnSyncFailures } from "../syncFailures";
   import ViewHeader from "../components/ViewHeader.svelte";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
@@ -144,6 +145,7 @@
           })
         );
       }
+      warnSyncFailures(result.applied?.errors);
       const skipped = result.applied?.skipped ?? 0;
       if (skipped > 0) {
         appState.addWarning(

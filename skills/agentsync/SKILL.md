@@ -159,6 +159,9 @@ review (`untracked_diff`): `sync_rules` skips it until the user resolves it with
   partially update operational preferences. Omitted values are preserved. Do not send desktop-only
   tray/startup/theme fields. There is no headless periodic scheduler: automatic subscription checks
   require the desktop app, and a changed check interval takes effect after restarting it.
+- `config_unreadable` / `state_unreadable`: the settings file is damaged and nothing was run. A copy was kept
+  (see `backup`); ask the user to repair or remove the file.
+- A sync goes on when a destination fails: always check `errors` in the result (`sync_partial` in the CLI).
 - Errors start with a stable code, e.g. `[location_unmapped] {"alias":"codex"}`: fix the cause
   (here, `set_location codex …`) instead of retrying.
 

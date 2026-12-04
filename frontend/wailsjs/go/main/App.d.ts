@@ -57,6 +57,8 @@ export function GetGitInfo():Promise<service.GitInfoPayload>;
 
 export function GetGitignore():Promise<service.GitignorePayload>;
 
+export function GetLoadWarnings():Promise<Array<service.LoadWarning>>;
+
 export function GetRecognizersPath():Promise<string>;
 
 export function GetRepoFileDiff(arg1:string,arg2:string):Promise<rulesync.Diff>;

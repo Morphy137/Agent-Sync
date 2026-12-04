@@ -146,18 +146,20 @@ func (s *Service) refreshFromDiskLocked() {
 		return
 	}
 	cur := takeSnapshot(s.cfg.RootPath)
-	if cur == *prev {
+	failedBefore := s.loadErrorLocked() != nil
+	if cur == *prev && !failedBefore {
 		return
 	}
-	if cur.config != prev.config {
-		if cfg, err := config.Load(); err == nil {
-			s.cfg = cfg
-		}
+	// A failed load is retried every time, so a file that was briefly locked is never replaced by
+	// the defaults used meanwhile.
+	if cur.config != prev.config || s.cfgErr != nil {
+		s.loadConfigLocked()
 	}
-	if cur.state != prev.state {
-		if st, err := state.Load(); err == nil {
-			s.st = st
-		}
+	if cur.state != prev.state || s.stErr != nil {
+		s.loadStateLocked()
+	}
+	if cur == *prev && s.loadErrorLocked() != nil {
+		return
 	}
 	snap := takeSnapshot(s.cfg.RootPath)
 	s.lastSnapshot.Store(&snap)

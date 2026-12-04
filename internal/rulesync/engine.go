@@ -118,6 +118,18 @@ type ApplyResult struct {
 	Backups           []string `json:"backups"`
 	Skipped           int      `json:"skipped"`
 	CapturedRepoPaths []string `json:"capturedRepoPaths"`
+	// Errors lists the destinations that failed; the others were still processed.
+	Errors []DestinationError `json:"errors"`
+}
+
+// DestinationError reports why one destination could not be synced.
+type DestinationError struct {
+	RuleID   string `json:"ruleId"`
+	RuleName string `json:"ruleName"`
+	DestID   string `json:"destId"`
+	Path     string `json:"path"`
+	Code     string `json:"code"`
+	Message  string `json:"message"`
 }
 
 // Resolution is one user decision about one file.
