@@ -98,7 +98,20 @@
     "commit_preview": "Archivos que se guardarán en el historial de Git",
     "backups_notice": "Se crea una copia de seguridad antes de sobrescribir archivos.",
     "button_cancel": "Cancelar",
-    "button_sync": "Iniciar Sincronización"
+    "button_sync": "Iniciar Sincronización",
+    "view_diff": "Ver diferencias",
+    "view_diff_label": "Ver diferencias en {path}",
+    "choice_label": "Versión para {path}",
+    "status": {
+      "undecided": "Sin decidir",
+      "keep_local": "Se queda la versión de este PC",
+      "keep_repo": "Se usa la versión del repositorio",
+      "merge": "Se usa una versión combinada"
+    },
+    "undecided_one": "Decide {count} conflicto antes de sincronizar.",
+    "undecided_other": "Decide {count} conflictos antes de sincronizar.",
+    "diff_title": "Conflicto: comparar versiones",
+    "diff_note": "No se escribe nada hasta que inicies la sincronización. Antes se guarda una copia de la versión que reemplazas."
   },
   "conflicts": {
     "title": "Resolución de Conflictos",

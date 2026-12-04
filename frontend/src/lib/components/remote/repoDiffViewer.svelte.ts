@@ -2,7 +2,7 @@ import { api, type RepoDiffMode } from "../../api";
 import type { FileDiff } from "../../diff/types";
 import { reportError } from "./reportError";
 
-/** Loads repository diffs (working or incoming) for a DiffModal, ignoring stale responses. */
+/** Loads repository diffs (working, incoming or conflict) for a DiffModal, ignoring stale responses. */
 export class RepoDiffViewer {
   open = $state(false);
   loading = $state(false);
