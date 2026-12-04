@@ -11,6 +11,7 @@
     "delete": "Delete",
     "back": "Back",
     "dismiss_toast": "Dismiss notification",
+    "discard_confirm": "You have unsaved changes. Close and discard them?",
     "toggle_switch": "Toggle switch"
   },
   "path_field": {
@@ -260,7 +261,14 @@
     "auto_applied_title": "Updates applied",
     "auto_applied_message_one": "{count} file updated from {sources}",
     "auto_applied_message_other": "{count} files updated from {sources}",
-    "close": "Close notification"
+    "close": "Close notification",
+    "dismiss": "Dismiss alert",
+    "clear_all": "Clear all",
+    "repeated": "×{count}",
+    "sync_review_title": "Sync finished with items to review",
+    "sync_review_message_one": "{synced} file synced, {skipped} need review.",
+    "sync_review_message_other": "{synced} files synced, {skipped} need review.",
+    "sync_review_action": "Review"
   },
   "changelog": {
     "title": "What's new",

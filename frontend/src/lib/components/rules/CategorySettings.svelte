@@ -27,14 +27,23 @@
   let editing = $state<rules.Category | null>(null);
   let removing = $state<rules.Category | null>(null);
   let saving = $state(false);
+  let editingSnapshot = "";
+  const editingDirty = $derived(editing !== null && JSON.stringify(editing) !== editingSnapshot);
   const builtinIds = ["skill", "mcp", "instructions"];
 
+  function startEditing(category: rules.Category) {
+    editing = category;
+    editingSnapshot = JSON.stringify(category);
+  }
+
   function edit(category: rules.Category) {
-    editing = rules.Category.createFrom({
-      ...category,
-      icon: categoryIconId(category.icon, category.id),
-      scope: category.scope === "builtin" ? "local" : category.scope,
-    });
+    startEditing(
+      rules.Category.createFrom({
+        ...category,
+        icon: categoryIconId(category.icon, category.id),
+        scope: category.scope === "builtin" ? "local" : category.scope,
+      })
+    );
   }
 
   $effect(() => {
@@ -50,13 +59,15 @@
   }
 
   function add() {
-    editing = rules.Category.createFrom({
-      id: "",
-      name: "",
-      color: "blue",
-      icon: "folder",
-      scope: "local",
-    });
+    startEditing(
+      rules.Category.createFrom({
+        id: "",
+        name: "",
+        color: "blue",
+        icon: "folder",
+        scope: "local",
+      })
+    );
   }
 
   async function save() {
@@ -127,6 +138,7 @@
 <Modal
   open={Boolean(editing)}
   title={t(editing?.id ? "rules.categories.edit" : "rules.categories.add")}
+  dirty={editingDirty}
   onclose={() => (editing = null)}
 >
   {#if editing}

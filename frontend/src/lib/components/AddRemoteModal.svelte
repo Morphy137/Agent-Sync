@@ -14,6 +14,10 @@
 
   let remoteUrl = $state("");
 
+  $effect(() => {
+    if (open) remoteUrl = "";
+  });
+
   function handleSubmit() {
     if (remoteUrl.trim()) {
       onsubmit(remoteUrl.trim());
@@ -21,7 +25,7 @@
   }
 </script>
 
-<Modal {open} title={t("dialogs.add_remote_title")} {onclose}>
+<Modal {open} title={t("dialogs.add_remote_title")} dirty={remoteUrl.trim() !== ""} {onclose}>
   <div class="add-remote-form">
     <Input
       label={t("dialogs.add_remote_input_label")}

@@ -11,6 +11,7 @@
     "delete": "Eliminar",
     "back": "Volver",
     "dismiss_toast": "Descartar notificación",
+    "discard_confirm": "Tienes cambios sin guardar. ¿Cerrar y descartarlos?",
     "toggle_switch": "Alternar opción"
   },
   "path_field": {
@@ -260,7 +261,14 @@
     "auto_applied_title": "Actualizaciones aplicadas",
     "auto_applied_message_one": "{count} archivo actualizado desde {sources}",
     "auto_applied_message_other": "{count} archivos actualizados desde {sources}",
-    "close": "Cerrar notificación"
+    "close": "Cerrar notificación",
+    "dismiss": "Descartar alerta",
+    "clear_all": "Borrar todo",
+    "repeated": "×{count}",
+    "sync_review_title": "Sincronización terminada con elementos por revisar",
+    "sync_review_message_one": "{synced} archivo sincronizado, {skipped} requieren revisión.",
+    "sync_review_message_other": "{synced} archivos sincronizados, {skipped} requieren revisión.",
+    "sync_review_action": "Revisar"
   },
   "changelog": {
     "title": "Novedades",
