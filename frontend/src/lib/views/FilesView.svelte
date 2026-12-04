@@ -12,16 +12,22 @@
     Home,
     RefreshCw,
     Braces,
+    ChevronDown,
+    ChevronUp,
+    X,
   } from "@lucide/svelte";
   import { api, parseError } from "../api";
   import { appState } from "../stores/appState.svelte";
   import { t } from "../i18n";
   import { supportsPreview } from "../fileKinds";
+  import { findMatches, stepMatch, type FindDirection } from "../fileFind";
   import Button from "../components/Button.svelte";
   import IconButton from "../components/IconButton.svelte";
   import MarkdownPreview from "../components/MarkdownPreview.svelte";
   import Spinner from "../components/Spinner.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
+
+  const NEWLINE = "\n";
 
   type Root = { id: string; name: string };
   type Entry = { path: string; name: string; isDir: boolean };
@@ -41,11 +47,26 @@
   let loading = $state(true);
   let busy = $state(false);
   let editor = $state<HTMLTextAreaElement>();
+  let findOpen = $state(false);
+  let findQuery = $state("");
+  let findInput = $state<HTMLInputElement>();
+  /** Position of the current match among all matches, or -1 when none is selected. */
+  let findIndex = $state(-1);
   let request = 0;
   const isMarkdown = $derived(supportsPreview(selected?.name ?? ""));
   const isJson = $derived(/\.json$/i.test(selected?.name ?? ""));
   const rootName = $derived(roots.find((root) => root.id === rootId)?.name ?? rootId);
   const preview = $derived(isMarkdown && !editing);
+  const matches = $derived(findMatches(content, findQuery));
+  const findStatus = $derived(
+    !findQuery
+      ? ""
+      : matches.length === 0
+        ? t("files.find_none")
+        : findIndex < 0
+          ? String(matches.length)
+          : t("files.find_position", { current: findIndex + 1, total: matches.length })
+  );
 
   $effect(() => {
     appState.fileDirty = content !== original;
@@ -237,7 +258,82 @@
   function togglePreview() {
     editing = preview;
   }
+
+  function openFind() {
+    if (!selected || preview) return;
+    const selection = editor ? editor.value.slice(editor.selectionStart, editor.selectionEnd) : "";
+    if (selection && !selection.includes(NEWLINE)) findQuery = selection;
+    findOpen = true;
+    findIndex = -1;
+    requestAnimationFrame(() => {
+      findInput?.focus();
+      findInput?.select();
+    });
+  }
+
+  function closeFind() {
+    findOpen = false;
+    editor?.focus();
+  }
+
+  /** Selects the next or previous match in the editor, wrapping around at the ends. */
+  function findStep(direction: FindDirection) {
+    if (!editor || matches.length === 0) return;
+    const index = stepMatch(matches, editor.selectionStart, editor.selectionEnd, direction);
+    const start = matches[index];
+    findIndex = index;
+    editor.focus();
+    editor.setSelectionRange(start, start + findQuery.length);
+    scrollMatchIntoView(start);
+  }
+
+  /** A textarea does not scroll to a programmatic selection, so the caret line is scrolled to. */
+  function scrollMatchIntoView(offset: number) {
+    if (!editor) return;
+    const line = content.slice(0, offset).split(NEWLINE).length - 1;
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 0;
+    const top = line * lineHeight;
+    if (top < editor.scrollTop || top > editor.scrollTop + editor.clientHeight - lineHeight) {
+      editor.scrollTop = Math.max(0, top - editor.clientHeight / 2);
+    }
+  }
+
+  function handleFindKeyDown(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      findStep(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFind();
+    }
+  }
+
+  function handleEditorKeyDown(e: KeyboardEvent) {
+    if (e.key === "F3") {
+      e.preventDefault();
+      if (!findOpen) openFind();
+      else findStep(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape" && findOpen) {
+      findOpen = false;
+    }
+  }
+
+  /** Ctrl+S saves and Ctrl+F searches, instead of the browser's own save and find. */
+  function handleWindowKeyDown(e: KeyboardEvent) {
+    if (!selected || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase();
+    if (key === "s") {
+      e.preventDefault();
+      void save();
+    } else if (key === "f") {
+      e.preventDefault();
+      openFind();
+    }
+  }
 </script>
+
+<svelte:window onkeydown={handleWindowKeyDown} />
 
 <section class="view">
   <div class="files-header">
@@ -299,6 +395,7 @@
             <strong title={selected.absolutePath}>{selected.name}</strong>
             {#if readOnly}<span>{t("files.read_only")}</span>{/if}
             <div class="actions">
+              {#if !preview}<span class="shortcut-hint">{t("files.shortcut_hint")}</span>{/if}
               {#if !readOnly && isMarkdown && !preview}
                 <IconButton label={t("files.bold")} disabled={busy} onclick={() => format("**")}
                   ><Bold size={16} /></IconButton
@@ -333,11 +430,41 @@
                 >{/if}
             </div>
           </div>
+          {#if findOpen && !preview}
+            <div class="find-bar" role="search">
+              <input
+                bind:this={findInput}
+                bind:value={findQuery}
+                class="find-input"
+                type="search"
+                aria-label={t("files.find")}
+                placeholder={t("files.find_placeholder")}
+                oninput={() => (findIndex = -1)}
+                onkeydown={handleFindKeyDown}
+              />
+              <span class="find-status" aria-live="polite">{findStatus}</span>
+              <IconButton
+                label={t("files.find_previous")}
+                disabled={matches.length === 0}
+                onclick={() => findStep(-1)}><ChevronUp size={16} /></IconButton
+              >
+              <IconButton
+                label={t("files.find_next")}
+                disabled={matches.length === 0}
+                onclick={() => findStep(1)}><ChevronDown size={16} /></IconButton
+              >
+              <IconButton label={t("files.find_close")} onclick={closeFind}
+                ><X size={16} /></IconButton
+              >
+              <span class="find-hint">{t("files.find_hint")}</span>
+            </div>
+          {/if}
           {#if preview}
             <MarkdownPreview source={content} />
           {:else}<textarea
               bind:this={editor}
               bind:value={content}
+              onkeydown={handleEditorKeyDown}
               readonly={readOnly || busy}
               aria-label={t("files.editor_label", { name: selected.name })}
               spellcheck="true"></textarea>{/if}
@@ -461,6 +588,44 @@
   .toolbar span {
     color: var(--text-muted);
     font-size: var(--text-xs);
+  }
+  .shortcut-hint {
+    white-space: nowrap;
+  }
+  .find-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .find-input {
+    flex: 1 1 180px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: var(--surface-sunken);
+    box-shadow: var(--sunken);
+    color: var(--ink);
+    font-size: var(--text-sm);
+  }
+  .find-input:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  .find-status,
+  .find-hint {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+  .find-status {
+    min-width: 64px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .find-hint {
+    flex-basis: 100%;
   }
   .actions {
     margin-left: auto;

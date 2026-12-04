@@ -24,6 +24,15 @@
     "saved": "File saved.",
     "editor_label": "Edit {name}",
     "unsaved_confirm": "Discard unsaved changes?",
-    "changed_externally": "This file changed outside AgentSync. Copy your edits and reopen it before saving."
+    "changed_externally": "This file changed outside AgentSync. Copy your edits and reopen it before saving.",
+    "shortcut_hint": "Ctrl+S save · Ctrl+F find",
+    "find": "Find in file",
+    "find_placeholder": "Find in this file",
+    "find_previous": "Previous match",
+    "find_next": "Next match",
+    "find_close": "Close find",
+    "find_position": "{current} of {total}",
+    "find_none": "No matches",
+    "find_hint": "Enter next · Shift+Enter previous · F3 keep searching · Esc close"
   }
 }

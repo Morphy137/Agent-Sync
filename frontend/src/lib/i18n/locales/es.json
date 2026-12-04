@@ -48,7 +48,7 @@
     "creating": "Creando repositorio..."
   },
   "titlebar": {
-    "check_remote": "Buscar cambios",
+    "check_remote": "Buscar cambios nuevos en el repositorio",
     "sync_button": "Sincronizar",
     "settings_button": "Ajustes",
     "change_root": "Cambiar raíz del repositorio",

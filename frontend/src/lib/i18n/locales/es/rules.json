@@ -103,15 +103,15 @@
     "file_status": {
       "in_sync": "Sincronizado",
       "new_in_source": "Nuevo en el origen",
-      "source_changed": "Origen actualizado",
-      "target_changed": "Editado aquí",
-      "target_missing": "Falta aquí",
+      "source_changed": "Actualizado en el origen",
+      "target_changed": "Cambiado en este PC",
+      "target_missing": "Falta en este PC",
       "conflict": "Cambiado en ambos lados",
-      "untracked_diff": "Distinto al vincular",
+      "untracked_diff": "Ya era diferente al crear la regla",
       "unreadable": "Ilegible",
       "source_deleted": "Eliminado del origen",
-      "drift": "Editado localmente",
-      "ignored": "Se mantiene local"
+      "drift": "Cambiado en este PC (no se envía de vuelta)",
+      "ignored": "Solo se queda en este PC"
     },
     "card": {
       "rule_status": "Estado de la regla: {status}",

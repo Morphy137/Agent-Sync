@@ -103,15 +103,15 @@
     "file_status": {
       "in_sync": "In sync",
       "new_in_source": "New in source",
-      "source_changed": "Source updated",
-      "target_changed": "Edited here",
-      "target_missing": "Missing here",
+      "source_changed": "Updated in source",
+      "target_changed": "Changed on this PC",
+      "target_missing": "Missing on this PC",
       "conflict": "Changed on both sides",
-      "untracked_diff": "Different on first link",
+      "untracked_diff": "Already different when the rule was created",
       "unreadable": "Unreadable",
       "source_deleted": "Removed from source",
-      "drift": "Edited locally",
-      "ignored": "Kept local"
+      "drift": "Changed on this PC (not sent back)",
+      "ignored": "Kept on this PC only"
     },
     "card": {
       "rule_status": "Rule status: {status}",

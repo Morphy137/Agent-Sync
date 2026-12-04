@@ -2,7 +2,7 @@
   import IconButton from "../components/IconButton.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
   import { onDestroy, untrack } from "svelte";
-  import { ChevronRight, GripVertical, RefreshCw, X } from "@lucide/svelte";
+  import { ArrowLeftRight, ChevronRight, GripVertical, X } from "@lucide/svelte";
   import { rules, type rulesync } from "../../../wailsjs/go/models";
   import { api, type RuleScope } from "../api";
   import { appState } from "../stores/appState.svelte";
@@ -620,7 +620,7 @@
         disabled={syncing || ruleStatuses.length === 0}
         onclick={handleSync}
       >
-        <RefreshCw size={16} class={syncing ? "spin" : ""} />
+        <ArrowLeftRight size={16} class={syncing ? "spin" : ""} />
       </IconButton>
     {/snippet}
   </ViewHeader>
