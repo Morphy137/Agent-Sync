@@ -177,7 +177,15 @@ func AtomicCopy(src, dst string) error {
 
 // AtomicWrite writes data via an exclusively created temp in a pinned parent.
 func AtomicWrite(dst string, data []byte, perm os.FileMode) error {
-	w, err := PrepareResolvedWrite(dst, data, perm)
+	return commitWrite(PrepareResolvedWrite(dst, data, perm))
+}
+
+// AtomicWriteStrict is AtomicWrite that rejects links anywhere in the path.
+func AtomicWriteStrict(dst string, data []byte, perm os.FileMode) error {
+	return commitWrite(PrepareAtomicWrite(dst, data, perm))
+}
+
+func commitWrite(w *PreparedWrite, err error) error {
 	if err != nil {
 		return apperr.Wrap(apperr.WriteFailed, err)
 	}

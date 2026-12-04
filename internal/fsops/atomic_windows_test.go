@@ -74,6 +74,9 @@ func TestPrepareAtomicWriteRejectsJunctionAncestry(t *testing.T) {
 		_ = w.Close()
 		t.Error("strict write accepted a junction")
 	}
+	if err := fsops.AtomicWriteStrict(filepath.Join(link, "dst"), []byte("x"), 0600); err == nil {
+		t.Error("strict atomic write accepted a junction")
+	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 0 {
 		t.Error("write escaped into junction target")
 	}

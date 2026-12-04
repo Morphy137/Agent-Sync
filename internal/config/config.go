@@ -151,8 +151,17 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-// Save writes the configuration atomically to disk.
+// Save writes the configuration atomically to disk, following links in the config folder path.
 func Save(cfg *Config) error {
+	return save(cfg, fsops.AtomicWrite)
+}
+
+// SaveStrict is Save for agent setup: a link anywhere in the config folder path is rejected.
+func SaveStrict(cfg *Config) error {
+	return save(cfg, fsops.AtomicWriteStrict)
+}
+
+func save(cfg *Config, write func(string, []byte, os.FileMode) error) error {
 	configDir := GetConfigDir()
 	if err := os.MkdirAll(configDir, fsops.DefaultDirPerms); err != nil {
 		return apperr.Wrap(apperr.WriteFailed, err)
@@ -167,7 +176,7 @@ func Save(cfg *Config) error {
 	if err := GuardOverwrite(configPath, apperr.ConfigUnreadable, &Config{}); err != nil {
 		return err
 	}
-	return fsops.AtomicWrite(configPath, data, fsops.DefaultFilePerms)
+	return write(configPath, data, fsops.DefaultFilePerms)
 }
 
 // IsSubdirectory returns true if childPath is equal to or inside parentPath.
