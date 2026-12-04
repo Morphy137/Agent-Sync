@@ -260,7 +260,7 @@ func (s *Service) completeAgentSetupLocked() (*config.Config, error) {
 	}
 	next := cloneConfig(s.cfg)
 	next.AgentSetupCompleted = true
-	if err := config.Save(next); err != nil {
+	if err := config.SaveStrict(next); err != nil {
 		return nil, err
 	}
 	s.cfg = next

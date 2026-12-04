@@ -1,0 +1,16 @@
+{
+  "errors": {
+    "config_unreadable": "The settings file could not be read: {path}. Nothing was replaced.",
+    "state_unreadable": "The sync history file could not be read: {path}. Nothing was replaced.",
+    "sync_partial": "Some destinations could not be synced: {details}"
+  },
+  "load_warnings": {
+    "config_unreadable": "Your settings file is damaged, so AgentSync is using the last known or default settings ({path}).",
+    "state_unreadable": "Your sync history file is damaged, so AgentSync may ask you to review files again ({path}).",
+    "copy": "A copy was kept at {backup}."
+  },
+  "sync_failures": {
+    "summary": "Some destinations could not be synced: {details}",
+    "item": "{name} ({path}): {reason}"
+  }
+}

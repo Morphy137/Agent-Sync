@@ -612,6 +612,28 @@ export namespace rules {
 
 export namespace rulesync {
 	
+	export class DestinationError {
+	    ruleId: string;
+	    ruleName: string;
+	    destId: string;
+	    path: string;
+	    code: string;
+	    message: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DestinationError(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ruleId = source["ruleId"];
+	        this.ruleName = source["ruleName"];
+	        this.destId = source["destId"];
+	        this.path = source["path"];
+	        this.code = source["code"];
+	        this.message = source["message"];
+	    }
+	}
 	export class ApplyResult {
 	    written: number;
 	    captured: number;
@@ -619,6 +641,7 @@ export namespace rulesync {
 	    backups: string[];
 	    skipped: number;
 	    capturedRepoPaths: string[];
+	    errors: DestinationError[];
 	
 	    static createFrom(source: any = {}) {
 	        return new ApplyResult(source);
@@ -632,8 +655,28 @@ export namespace rulesync {
 	        this.backups = source["backups"];
 	        this.skipped = source["skipped"];
 	        this.capturedRepoPaths = source["capturedRepoPaths"];
+	        this.errors = this.convertValues(source["errors"], DestinationError);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
+	
 	export class FileStatus {
 	    relPath: string;
 	    sourceAbs: string;
@@ -821,11 +864,11 @@ export namespace service {
 	    canInstallSkill: boolean;
 	    canConnectMCP: boolean;
 	    configured: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AgentCandidate(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
@@ -843,11 +886,11 @@ export namespace service {
 	    completed: boolean;
 	    cliPath: string;
 	    cliFound: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AgentScanResult(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.candidates = this.convertValues(source["candidates"], AgentCandidate);
@@ -855,7 +898,7 @@ export namespace service {
 	        this.cliPath = source["cliPath"];
 	        this.cliFound = source["cliFound"];
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -879,11 +922,11 @@ export namespace service {
 	    installSkill: boolean;
 	    connectMCP: boolean;
 	    confirm: boolean;
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AgentSetupRequest(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.agentIds = source["agentIds"];
@@ -896,11 +939,11 @@ export namespace service {
 	    installed: string[];
 	    warnings: string[];
 	    ruleIds: string[];
-
+	
 	    static createFrom(source: any = {}) {
 	        return new AgentSetupResult(source);
 	    }
-
+	
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.installed = source["installed"];
@@ -1020,6 +1063,22 @@ export namespace service {
 	        this.exists = source["exists"];
 	        this.content = source["content"];
 	        this.missingRecommended = source["missingRecommended"];
+	    }
+	}
+	export class LoadWarning {
+	    code: string;
+	    path: string;
+	    backup: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LoadWarning(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.code = source["code"];
+	        this.path = source["path"];
+	        this.backup = source["backup"];
 	    }
 	}
 	export class LocationInfo {

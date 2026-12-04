@@ -41,6 +41,15 @@ func ShouldIgnore(name string) bool {
 	return false
 }
 
+// WalkRoot returns the form of dir that filepath.Walk enters even when dir itself is a link. Without
+// the trailing separator a linked folder is listed as empty, as if all its files had been deleted.
+func WalkRoot(dir string) string {
+	if strings.HasSuffix(dir, string(filepath.Separator)) {
+		return dir
+	}
+	return dir + string(filepath.Separator)
+}
+
 // WalkManaged walks a folder recursively and returns a map of relPath (normalized to '/') -> absPath.
 func WalkManaged(dirPath string) (map[string]string, error) {
 	absDir, err := filepath.Abs(dirPath)
@@ -56,14 +65,15 @@ func WalkManaged(dirPath string) (map[string]string, error) {
 		return nil, apperr.Wrap(apperr.RootNotFound, fmt.Errorf("%s is not a directory", absDir))
 	}
 
+	walkRoot := WalkRoot(absDir)
 	managed := make(map[string]string)
 
-	err = filepath.Walk(absDir, func(path string, fi os.FileInfo, walkErr error) error {
+	err = filepath.Walk(walkRoot, func(path string, fi os.FileInfo, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
 
-		if path == absDir {
+		if path == walkRoot {
 			return nil
 		}
 
@@ -149,11 +159,11 @@ func AtomicCopy(src, dst string) error {
 	if err != nil {
 		return apperr.Wrap(apperr.WriteFailed, err)
 	}
-	root, err := OpenSafeDir(filepath.Dir(dst), true)
+	root, err := openResolvedDir(filepath.Dir(dst), true)
 	if err != nil {
 		return apperr.Wrap(apperr.WriteFailed, err)
 	}
-	w, err := prepareAtomicWrite(root, filepath.Base(dst), f, info.Mode())
+	w, err := prepareAtomicWrite(root, dst, f, info.Mode())
 	if err != nil {
 		root.Close()
 		return apperr.Wrap(apperr.WriteFailed, err)
@@ -167,7 +177,15 @@ func AtomicCopy(src, dst string) error {
 
 // AtomicWrite writes data via an exclusively created temp in a pinned parent.
 func AtomicWrite(dst string, data []byte, perm os.FileMode) error {
-	w, err := PrepareAtomicWrite(dst, data, perm)
+	return commitWrite(PrepareResolvedWrite(dst, data, perm))
+}
+
+// AtomicWriteStrict is AtomicWrite that rejects links anywhere in the path.
+func AtomicWriteStrict(dst string, data []byte, perm os.FileMode) error {
+	return commitWrite(PrepareAtomicWrite(dst, data, perm))
+}
+
+func commitWrite(w *PreparedWrite, err error) error {
 	if err != nil {
 		return apperr.Wrap(apperr.WriteFailed, err)
 	}

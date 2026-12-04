@@ -24,14 +24,10 @@ func (e *Engine) Sync(all []rules.Rule) (ApplyResult, error) {
 // SyncMatching is Sync limited to the rules accepted by include (nil accepts every rule). All rules
 // are still evaluated, so collisions with rules left out keep blocking the ones applied.
 func (e *Engine) SyncMatching(all []rules.Rule, include func(rules.Rule) bool) (ApplyResult, error) {
-	result := ApplyResult{Backups: []string{}, CapturedRepoPaths: []string{}}
+	result := ApplyResult{Backups: []string{}, CapturedRepoPaths: []string{}, Errors: []DestinationError{}}
 
 	ev := e.evaluate(all).restrictedTo(include)
-	captured, err := e.captureAll(ev, &result)
-	if err != nil {
-		return e.finish(result, err)
-	}
-	if captured > 0 {
+	if e.captureAll(ev, &result) {
 		ev = e.evaluate(all).restrictedTo(include)
 	}
 
@@ -41,11 +37,11 @@ func (e *Engine) SyncMatching(all []rules.Rule, include func(rules.Rule) bool) (
 			result.Skipped++
 		case DestReady:
 			if err := e.applyDest(de, &result); err != nil {
-				return e.finish(result, err)
+				result.addError(de, de.resolved.TargetRoot, err)
 			}
 		}
 	}
-	return e.finish(result, nil)
+	return e.finish(result)
 }
 
 // restrictedTo keeps only the destinations of rules accepted by include (nil keeps all).
@@ -62,13 +58,35 @@ func (ev *evaluation) restrictedTo(include func(rules.Rule) bool) *evaluation {
 	return &evaluation{report: ev.report, dests: kept}
 }
 
-// finish saves state and normalizes the result; the first error wins.
-func (e *Engine) finish(result ApplyResult, err error) (ApplyResult, error) {
-	sort.Strings(result.CapturedRepoPaths)
-	if saveErr := e.saveState(); saveErr != nil && err == nil {
-		err = saveErr
+// addError records the failure of one destination.
+func (r *ApplyResult) addError(de *destEval, path string, err error) {
+	code := apperr.Unknown
+	var appErr *apperr.Error
+	if errors.As(err, &appErr) {
+		code = appErr.Code
 	}
-	return result, err
+	r.Errors = append(r.Errors, DestinationError{
+		RuleID: de.rule.ID, RuleName: de.rule.Name, DestID: de.dest.ID,
+		Path: path, Code: code, Message: err.Error(),
+	})
+}
+
+// PartialError summarizes the failed destinations as one error, or nil when none failed.
+func (r ApplyResult) PartialError() error {
+	if len(r.Errors) == 0 {
+		return nil
+	}
+	details := make([]string, 0, len(r.Errors))
+	for _, failure := range r.Errors {
+		details = append(details, failure.RuleName+" ("+failure.Path+")")
+	}
+	return apperr.New(apperr.SyncPartial).WithParam("details", strings.Join(details, "; "))
+}
+
+// finish saves state and normalizes the result.
+func (e *Engine) finish(result ApplyResult) (ApplyResult, error) {
+	sort.Strings(result.CapturedRepoPaths)
+	return result, e.saveState()
 }
 
 type captureCandidate struct {
@@ -78,7 +96,8 @@ type captureCandidate struct {
 
 // captureAll copies two-way target edits into their sources. When several destinations edited
 // the same source file differently nothing is captured (they surface as conflicts afterwards).
-func (e *Engine) captureAll(ev *evaluation, result *ApplyResult) (int, error) {
+// It reports whether any capture was attempted, since even a failed one may have changed a source.
+func (e *Engine) captureAll(ev *evaluation, result *ApplyResult) bool {
 	groups := make(map[string][]captureCandidate)
 	for _, de := range ev.dests {
 		if de.state != DestReady || !de.uploadAllowed() {
@@ -98,18 +117,20 @@ func (e *Engine) captureAll(ev *evaluation, result *ApplyResult) (int, error) {
 	}
 	sort.Strings(keys)
 
-	captured := 0
+	attempted := false
 	for _, k := range keys {
 		group := groups[k]
 		if !sameTargetHash(group) {
 			continue
 		}
 		if err := e.captureFile(group, result); err != nil {
-			return captured, err
+			for _, c := range group {
+				result.addError(c.de, c.fe.TargetAbs, err)
+			}
 		}
-		captured++
+		attempted = true
 	}
-	return captured, nil
+	return attempted
 }
 
 func sameTargetHash(group []captureCandidate) bool {

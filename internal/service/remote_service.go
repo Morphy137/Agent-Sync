@@ -492,7 +492,15 @@ func (s *Service) syncRulesAfterGitLocked(res *orchestrator.SyncResult) error {
 	res.RulesSkipped = applied.Skipped
 	res.BackupSessions = append(res.BackupSessions, applied.Backups...)
 
-	if len(applied.CapturedRepoPaths) == 0 || !gitops.IsRepo(s.cfg.RootPath) {
+	if err := s.pushCapturedLocked(applied.CapturedRepoPaths, res); err != nil {
+		return err
+	}
+	return applied.PartialError()
+}
+
+// pushCapturedLocked commits and pushes the repo files changed by captures.
+func (s *Service) pushCapturedLocked(captured []string, res *orchestrator.SyncResult) error {
+	if len(captured) == 0 || !gitops.IsRepo(s.cfg.RootPath) {
 		return nil
 	}
 	runner := gitops.NewRunner(s.cfg.RootPath)
@@ -504,7 +512,7 @@ func (s *Service) syncRulesAfterGitLocked(res *orchestrator.SyncResult) error {
 	if hostErr != nil || hostname == "" {
 		hostname = "local"
 	}
-	if err := runner.CommitPaths(applied.CapturedRepoPaths, "chore(sync): update rule sources from "+hostname); err != nil {
+	if err := runner.CommitPaths(captured, "chore(sync): update rule sources from "+hostname); err != nil {
 		return err
 	}
 	if !runner.HasUpstream() {

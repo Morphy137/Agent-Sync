@@ -104,6 +104,7 @@ export const api = {
   deleteRuleCategory: (id: string, scope: RuleScope): Promise<void> =>
     AppBindings.DeleteRuleCategory(id, scope),
   migrateRuleCategories: (): Promise<void> => AppBindings.MigrateRuleCategories(),
+  getLoadWarnings: (): Promise<service.LoadWarning[]> => AppBindings.GetLoadWarnings(),
   syncRules: (): Promise<rulesync.ApplyResult> => AppBindings.SyncRules(),
   resolveRuleFile: (resolution: rulesync.Resolution): Promise<void> =>
     AppBindings.ResolveRuleFile(resolution),

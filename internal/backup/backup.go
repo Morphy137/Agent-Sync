@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"agentsync/internal/apperr"
@@ -21,6 +22,9 @@ const (
 
 	// RepoSnapshotID is the owner id and folder name of snapshots of discarded repository edits.
 	RepoSnapshotID = "_repo"
+
+	// separateFilesDir holds the files of a snapshot that cannot share its root with the manifest.
+	separateFilesDir = "files"
 )
 
 // Manifest defines the metadata stored with each backup snapshot. The legacy fields are read from
@@ -32,6 +36,8 @@ type Manifest struct {
 	CreatedAt  string   `json:"createdAt"`
 	Reason     string   `json:"reason"`
 	Files      []string `json:"files"`
+	// FilesDir is the folder inside the snapshot holding the files; empty means the snapshot root.
+	FilesDir string `json:"filesDir,omitempty"`
 
 	LegacyConnectionID string `json:"connectionId,omitempty"`
 	LegacyProfile      string `json:"profile,omitempty"`
@@ -47,6 +53,8 @@ type BackupInfo struct {
 	Reason     string   `json:"reason"`
 	Files      []string `json:"files"`
 	Path       string   `json:"path"`
+
+	filesDir string
 }
 
 // Owner identifies what a snapshot belongs to: a rule destination, a rule source or the repository.
@@ -82,6 +90,23 @@ func snapshotFolderName(dir string) string {
 	return baseName
 }
 
+// collidesWithManifest reports whether a file stored at the snapshot root would share the path of the
+// manifest (compared without case, as Windows does).
+func collidesWithManifest(rel string) bool {
+	first, _, _ := strings.Cut(filepath.ToSlash(rel), idSeparator)
+	return strings.EqualFold(first, ManifestFileName)
+}
+
+// filesDirFor picks where a snapshot stores its files so that none can collide with the manifest.
+func filesDirFor(files []string) string {
+	for _, rel := range files {
+		if collidesWithManifest(rel) {
+			return separateFilesDir
+		}
+	}
+	return ""
+}
+
 // CreateSnapshot backs up the files of owner.Dir (relative paths, forward slashes) that exist before
 // they are overwritten or deleted. When none of them exist no snapshot is created.
 func CreateSnapshot(backupRoot string, owner Owner, files []string, reason string, retention int) (*BackupInfo, error) {
@@ -112,9 +137,10 @@ func writeSnapshot(groupDir string, owner Owner, files []string, reason string, 
 		return nil, apperr.Wrap(apperr.BackupFailed, err)
 	}
 
+	filesDir := filesDirFor(existingFiles)
 	for _, relPath := range existingFiles {
 		src := filepath.Join(owner.Dir, filepath.FromSlash(relPath))
-		dst := filepath.Join(snapshotDir, filepath.FromSlash(relPath))
+		dst := filepath.Join(snapshotDir, filesDir, filepath.FromSlash(relPath))
 		if err := fsops.AtomicCopy(src, dst); err != nil {
 			_ = os.RemoveAll(snapshotDir)
 			return nil, apperr.Wrap(apperr.BackupFailed, err)
@@ -128,6 +154,7 @@ func writeSnapshot(groupDir string, owner Owner, files []string, reason string, 
 		CreatedAt:  config.FormatRFC3339(now),
 		Reason:     reason,
 		Files:      existingFiles,
+		FilesDir:   filesDir,
 	}
 	manifestData, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -153,6 +180,7 @@ func writeSnapshot(groupDir string, owner Owner, files []string, reason string, 
 		Reason:     reason,
 		Files:      existingFiles,
 		Path:       snapshotDir,
+		filesDir:   filesDir,
 	}, nil
 }
 
@@ -165,6 +193,9 @@ func readManifest(snapshotDir string) (Manifest, error) {
 	}
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return manifest, err
+	}
+	if manifest.FilesDir != "" && manifest.FilesDir != separateFilesDir {
+		return manifest, fmt.Errorf("unknown files folder %q", manifest.FilesDir)
 	}
 	if manifest.OwnerID == "" {
 		manifest.OwnerID = manifest.LegacyConnectionID
@@ -204,6 +235,7 @@ func listGroup(groupDir string) ([]BackupInfo, error) {
 			Reason:     manifest.Reason,
 			Files:      manifest.Files,
 			Path:       snapshotDir,
+		filesDir:   manifest.FilesDir,
 		})
 	}
 

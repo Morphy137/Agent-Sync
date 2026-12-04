@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { warnSyncFailures } from "../syncFailures";
   import IconButton from "../components/IconButton.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
   import { onDestroy, untrack } from "svelte";
@@ -431,6 +432,7 @@
         captured: result.captured,
         skipped: result.skipped,
       });
+      warnSyncFailures(result.errors);
       if (result.skipped > 0) appState.addWarning(message);
       else appState.addToast("success", message);
       await load();

@@ -743,6 +743,7 @@ func isTreeNoise(name string) bool {
 
 // listSourceTree walks root (skipping .git and ignored names) and annotates entries with detected kinds.
 func listSourceTree(root string, maxDepth int, set *recognize.Set) ([]SourceTreeEntry, error) {
+	root = fsops.WalkRoot(root)
 	entries := make([]SourceTreeEntry, 0)
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil || path == root {
