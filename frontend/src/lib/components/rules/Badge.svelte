@@ -26,7 +26,7 @@
     height: 22px;
     padding: 0 var(--space-2);
     border-radius: var(--radius-xs);
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     line-height: 1;
     white-space: nowrap;
@@ -49,25 +49,25 @@
   }
 
   .tone-info {
-    color: var(--dot-down);
+    color: color-mix(in srgb, var(--dot-down) 65%, var(--ink));
     background-color: color-mix(in srgb, var(--dot-down) 12%, transparent);
   }
 
   .tone-warning {
     box-shadow: var(--sunken);
-    color: var(--dot-up);
+    color: color-mix(in srgb, var(--dot-up) 65%, var(--ink));
     background-color: color-mix(in srgb, var(--dot-up) 14%, transparent);
   }
 
   .tone-danger {
     box-shadow: var(--sunken);
-    color: var(--dot-conflict);
+    color: var(--danger-text);
     background-color: color-mix(in srgb, var(--dot-conflict) 12%, transparent);
   }
 
   .tone-success {
     box-shadow: var(--sunken);
-    color: var(--dot-ok);
+    color: color-mix(in srgb, var(--dot-ok) 65%, var(--ink));
     background-color: color-mix(in srgb, var(--dot-ok) 12%, transparent);
   }
 

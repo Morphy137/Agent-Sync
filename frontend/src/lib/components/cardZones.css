@@ -5,7 +5,7 @@
  */
 :root {
   --card-zone-gap: 6px;
-  --card-zone-dot: 10px;
+  --card-zone-dot: 16px;
   --card-zone-icon: 32px;
   --card-zone-toggle: 40px;
   --card-zone-expand: 40px;
@@ -15,7 +15,7 @@
   /* Mode badge, or the Review button on rows that need review. */
   --card-zone-mode: 100px;
   /* The mode zone in compact tiers, where it only holds the Review button. */
-  --card-zone-review: 56px;
+  --card-zone-review: 76px;
   --card-zone-status: 150px;
   --card-zone-tags: 260px;
   --card-zone-tags-compact: 130px;

@@ -132,7 +132,7 @@
   .field-hint,
   .field-error {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-xs);
   }
 
   .field-hint {

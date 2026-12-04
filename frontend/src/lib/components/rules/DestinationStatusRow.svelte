@@ -255,8 +255,11 @@
   }
 
   .review-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
     height: 24px;
-    max-width: 100%;
     padding: 0 var(--space-2);
     border: none;
     border-radius: var(--radius-xs);
@@ -266,8 +269,6 @@
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     cursor: pointer;
   }
 

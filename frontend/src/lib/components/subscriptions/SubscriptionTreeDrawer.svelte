@@ -467,7 +467,7 @@
 
   .kind-badge {
     flex-shrink: 0;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     padding: 1px var(--space-2);
     border-radius: var(--radius-xs);
@@ -509,7 +509,7 @@
   }
 
   .selection-label {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-subtle);
     text-transform: uppercase;
     letter-spacing: 0.04em;

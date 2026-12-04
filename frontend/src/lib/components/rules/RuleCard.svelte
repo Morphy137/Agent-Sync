@@ -77,6 +77,8 @@
   let menuOpen = $state(false);
   let expanded = $state(false);
   let menuContainer = $state<HTMLDivElement | null>(null);
+  let menuTrigger = $state<HTMLButtonElement>();
+  let menuElement = $state<HTMLDivElement>();
 
   const rule = $derived(status.rule);
   const subscriptionName = $derived(
@@ -222,8 +224,59 @@
       : ""
   );
 
-  function closeMenu() {
+  function closeMenu(returnFocus = false) {
     menuOpen = false;
+    if (returnFocus) menuTrigger?.focus();
+  }
+
+  function menuItems(): HTMLButtonElement[] {
+    return Array.from(menuElement?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+  }
+
+  function focusMenuItem(index: number) {
+    const items = menuItems();
+    if (items.length === 0) return;
+    items[(index + items.length) % items.length].focus();
+  }
+
+  /** Arrows, Home and End move between items; Tab leaves the menu and closes it. */
+  function handleMenuKeyDown(e: KeyboardEvent) {
+    const items = menuItems();
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    switch (e.key) {
+      case "ArrowDown":
+        focusMenuItem(current + 1);
+        break;
+      case "ArrowUp":
+        focusMenuItem(current < 0 ? -1 : current - 1);
+        break;
+      case "Home":
+        focusMenuItem(0);
+        break;
+      case "End":
+        focusMenuItem(-1);
+        break;
+      case "Escape":
+        e.stopPropagation();
+        closeMenu(true);
+        return;
+      case "Tab":
+        closeMenu();
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  /** Opening the menu moves focus to its first item so it can be used right away. */
+  $effect(() => {
+    if (menuOpen && menuElement) focusMenuItem(0);
+  });
+
+  /** Items close the menu and hand focus back to the trigger, unless the action opens a dialog. */
+  function handleMenuClick() {
+    closeMenu(true);
   }
 
   function handleWindowPointerDown(e: PointerEvent) {
@@ -232,12 +285,9 @@
     closeMenu();
   }
 
-  function handleWindowKeyDown(e: KeyboardEvent) {
-    if (menuOpen && e.key === "Escape") closeMenu();
-  }
 </script>
 
-<svelte:window onpointerdown={handleWindowPointerDown} onkeydown={handleWindowKeyDown} />
+<svelte:window onpointerdown={handleWindowPointerDown} />
 
 <article
   class="rule-card category-rule-surface"
@@ -359,13 +409,22 @@
           label={t("rules.card.menu_toggle", { name: rule.name })}
           onclick={() => (menuOpen = !menuOpen)}
           ariaExpanded={menuOpen}
+          ariaHasPopup="menu"
+          bind:button={menuTrigger}
         >
           <MoreHorizontal size={16} />
         </IconButton>
 
         {#if menuOpen}
-          <!-- svelte-ignore a11y_click_events_have_key_events -->
-          <div class="dropdown-menu" onclick={closeMenu} role="menu" tabindex="-1">
+          <div
+            class="dropdown-menu"
+            bind:this={menuElement}
+            onclick={handleMenuClick}
+            onkeydown={handleMenuKeyDown}
+            role="menu"
+            aria-label={t("rules.card.menu_toggle", { name: rule.name })}
+            tabindex="-1"
+          >
             <button type="button" class="dropdown-item" role="menuitem" onclick={onedit}>
               <Pencil size={14} />
               <span>{t("rules.card.edit")}</span>
@@ -649,8 +708,11 @@
   }
 
   .review-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
     height: 24px;
-    max-width: 100%;
     padding: 0 var(--space-2);
     border: none;
     border-radius: var(--radius-xs);
@@ -660,8 +722,6 @@
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
     cursor: pointer;
   }
 
@@ -729,7 +789,7 @@
   }
 
   .dropdown-item.danger {
-    color: var(--dot-conflict);
+    color: var(--danger-text);
   }
 
   .item-text {

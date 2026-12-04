@@ -6,8 +6,11 @@
     disabled?: boolean;
     ariaExpanded?: boolean;
     ariaPressed?: boolean;
+    ariaHasPopup?: "menu" | "listbox" | "dialog";
     /** Destructive action (delete, remove): tinted with the danger color on hover and focus. */
     danger?: boolean;
+    /** The rendered button, for callers that need to move focus back to it. */
+    button?: HTMLButtonElement;
     onclick?: (e: MouseEvent) => void;
     children?: Snippet;
   }
@@ -17,13 +20,16 @@
     disabled = false,
     ariaExpanded,
     ariaPressed,
+    ariaHasPopup,
     danger = false,
+    button = $bindable(),
     onclick,
     children,
   }: Props = $props();
 </script>
 
 <button
+  bind:this={button}
   type="button"
   class="icon-btn"
   class:danger
@@ -31,6 +37,7 @@
   title={label}
   aria-expanded={ariaExpanded}
   aria-pressed={ariaPressed}
+  aria-haspopup={ariaHasPopup}
   {disabled}
   {onclick}
 >
