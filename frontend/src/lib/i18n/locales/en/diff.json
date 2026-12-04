@@ -2,24 +2,116 @@
   "diff": {
     "title": "Compare changes",
     "loading": "Loading differences...",
-    "binary": "This file can't be compared. Choose a version or open it.",
+    "binary": "This file can't be shown line by line. You can still choose a version.",
     "identical": "Both versions are identical.",
+    "missing_vs_empty": "One file is empty and the other one doesn't exist.",
     "line_endings_only": "Only CRLF/LF line endings differ; the text is unchanged.",
     "no_final_newline": "No newline at end of file",
     "line_endings_normalized": "CRLF/LF line endings are compared as equivalent.",
-    "summary": "{added} added · {removed} removed",
-    "legend": "Left: {left} · Right: {right}",
-    "transform_notice": "Left: what AgentSync would write. Right: current file.",
+    "transform_notice": "The first version is what AgentSync would write. The rest of the file is kept.",
     "edit_button": "Edit merged version",
     "edit_cancel": "Back to comparison",
-    "edit_save": "Save edited version",
     "edit_label": "Merged content",
-    "labels": {
-      "source": "Source",
-      "destination": "Destination",
+    "body_label": "Differences",
+    "keep_question": "Which version do you want to keep?",
+    "choose_blocks": "Choose block by block",
+    "pick_label": "Version to keep in change {position}",
+    "change_position": "Change {position} of {total}",
+    "show_unchanged": "Show {count} unchanged lines",
+    "no_lines_here": "No lines here",
+    "more_options": "More options",
+    "home_folder": "Home folder",
+    "role_with_name": "{role} · {name}",
+    "no_file": "There is no file here",
+    "modified_at": "Modified: {date}",
+    "date_unknown": "Date unknown",
+    "roles": {
       "repository": "Repository",
-      "local": "This PC",
-      "remote": "Remote"
+      "this_pc": "This PC",
+      "server": "Server"
+    },
+    "of": {
+      "repository": "the repository",
+      "this_pc": "this PC",
+      "server": "the server",
+      "named": "{name}"
+    },
+    "to": {
+      "repository": "the repository",
+      "this_pc": "this PC",
+      "server": "the server",
+      "named": "{name}"
+    },
+    "outcome": {
+      "replace": "Replace the file in {target} with the one from {source}",
+      "create": "Copy the file from {source} to {target}",
+      "delete": "Delete the file from {target}",
+      "merge_both": "Save the merged version in both files",
+      "merge_one": "Save the merged version to {target}"
+    },
+    "preview": {
+      "in_file": "{name}: {text}",
+      "remove_one": "{count} line will be removed",
+      "remove_other": "{count} lines will be removed",
+      "add_one": "{count} line will be added",
+      "add_other": "{count} lines will be added",
+      "and_add_one": "{count} will be added",
+      "and_add_other": "{count} will be added",
+      "remove_and_add": "{remove} and {add}",
+      "same_text": "the text will not change",
+      "created": "the file will be created",
+      "deleted": "the file will be deleted",
+      "kept": "the file will not change"
+    },
+    "legend": {
+      "added": "Stays",
+      "removed": "Is removed"
+    },
+    "line": {
+      "added": "Stays:",
+      "removed": "Is removed:"
+    },
+    "layout": {
+      "label": "Layout",
+      "split": "Side by side",
+      "stacked": "One column"
+    },
+    "nav": {
+      "files": "Files",
+      "changes": "Changes",
+      "previous_file": "Previous file",
+      "next_file": "Next file",
+      "file_position": "File {position} of {total}",
+      "previous_change": "Previous change (Alt+Up)",
+      "next_change": "Next change (Alt+Down)",
+      "change_count_one": "{count} change",
+      "change_count_other": "{count} changes"
+    },
+    "badge": {
+      "missing": "Doesn't exist",
+      "deleted": "Deleted here",
+      "empty": "Empty",
+      "modified": "Modified here",
+      "newest": "Newest",
+      "newer_date": "Later date"
+    },
+    "badge_hint": {
+      "missing": "There is no file in this place",
+      "deleted": "It existed the last time it was synced",
+      "empty": "The file exists but has no text",
+      "modified": "It changed since the last sync",
+      "newest": "It is the only version that changed since the last sync",
+      "newer_date": "Its date is later, but that alone doesn't make it the right version"
+    },
+    "changed": {
+      "one": "Only {name} changed since the last sync.",
+      "deleted": "The file was deleted from {name} since the last sync.",
+      "both": "Both versions changed since the last sync.",
+      "none": "Neither version changed since the last sync.",
+      "unknown": "These files have never been synced, so we can't tell which one changed."
     }
+  },
+  "errors": {
+    "file_changed": "{path} changed while you were reviewing it. Reload the comparison and decide again."
   }
 }

@@ -10,6 +10,7 @@ import (
 	"agentsync/internal/apperr"
 	"agentsync/internal/backup"
 	"agentsync/internal/config"
+	"agentsync/internal/githistory"
 	"agentsync/internal/gitops"
 	"agentsync/internal/orchestrator"
 	"agentsync/internal/rules"
@@ -25,8 +26,8 @@ const (
 	headRev                  = "HEAD"
 	upstreamRev              = "@{u}"
 	diffLabelRepo            = "repository"
-	diffLabelLocal           = "local"
-	diffLabelRemote          = "remote"
+	diffLabelThisPC          = "this_pc"
+	diffLabelServer          = "server"
 )
 
 // SubscriptionInfo is a subscription plus its latest known update status.
@@ -336,7 +337,14 @@ func (s *Service) GetSubscriptionIncomingDiff(id, relPath string) (*rulesync.Dif
 	if err != nil {
 		return nil, err
 	}
-	return buildDiff(diffLabelLocal, diffLabelRemote, before, after), nil
+	root := subscriptionsRoot(id)
+	name := s.cfg.Subscriptions[s.subscriptionIndexLocked(id)].Name
+	left := committedSide(rulesync.RoleRepository, root, headRev, relPath, before, before != nil)
+	right := committedSide(rulesync.RoleServer, root, upstreamRev, relPath, after, after != nil)
+	left.Name, right.Name = name, name
+	diff := buildDiff(diffLabelRepo, diffLabelServer, before, after, left, right)
+	diff.Changed = incomingChangedSide(root, relPath)
+	return diff, nil
 }
 
 // subscriptionFetch is the outcome of fetching one subscription clone.
@@ -422,10 +430,11 @@ func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) 
 		return nil, err
 	}
 	runner := gitops.NewRunner(s.cfg.RootPath)
-	head, _, err := runner.ShowFile(headRev, relPath)
+	head, inHead, err := runner.ShowFile(headRev, relPath)
 	if err != nil {
 		return nil, err
 	}
+	committedHead := committedSide(rulesync.RoleRepository, s.cfg.RootPath, headRev, relPath, head, inHead)
 
 	switch mode {
 	case diffModeWorking:
@@ -433,13 +442,22 @@ func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) 
 		if readErr != nil && !os.IsNotExist(readErr) {
 			return nil, apperr.Wrap(apperr.Unknown, readErr)
 		}
-		return buildDiff(diffLabelRepo, diffLabelLocal, head, working), nil
-	case diffModeIncoming:
-		upstream, _, err := runner.ShowFile(upstreamRev, relPath)
+		side, err := rulesync.DescribeFile(rulesync.RoleThisPC, "", abs)
 		if err != nil {
 			return nil, err
 		}
-		return buildDiff(diffLabelLocal, diffLabelRemote, head, upstream), nil
+		diff := buildDiff(diffLabelRepo, diffLabelThisPC, head, working, committedHead, side)
+		diff.Changed = rulesync.ChangedSide(false, committedHead.Hash != side.Hash)
+		return diff, nil
+	case diffModeIncoming:
+		upstream, inUpstream, err := runner.ShowFile(upstreamRev, relPath)
+		if err != nil {
+			return nil, err
+		}
+		server := committedSide(rulesync.RoleServer, s.cfg.RootPath, upstreamRev, relPath, upstream, inUpstream)
+		diff := buildDiff(diffLabelRepo, diffLabelServer, head, upstream, committedHead, server)
+		diff.Changed = incomingChangedSide(s.cfg.RootPath, relPath)
+		return diff, nil
 	}
 	return nil, apperr.New(apperr.Unknown).WithParam("mode", mode)
 }
@@ -470,9 +488,30 @@ func (s *Service) DiscardRepoFile(relPath string) error {
 	return nil
 }
 
+// committedSide describes a version stored in git, as opposed to a file on disk.
+func committedSide(role, root, rev, relPath string, content []byte, exists bool) rulesync.DiffSide {
+	side := rulesync.DiffSide{Role: role, Path: filepath.ToSlash(relPath), Exists: exists}
+	if exists {
+		side.Hash = editorHash(content)
+		side.ModTime = githistory.LastChange(root, rev, relPath)
+	}
+	return side
+}
+
+// incomingChangedSide tells which side has commits for relPath that the other one lacks.
+func incomingChangedSide(root, relPath string) string {
+	return rulesync.ChangedSide(
+		githistory.ChangedBetween(root, upstreamRev, headRev, relPath),
+		githistory.ChangedBetween(root, headRev, upstreamRev, relPath),
+	)
+}
+
 // buildDiff packages two file versions for the UI, flagging binary or oversized content.
-func buildDiff(leftLabel, rightLabel string, left, right []byte) *rulesync.Diff {
-	diff := &rulesync.Diff{LeftLabel: leftLabel, RightLabel: rightLabel}
+func buildDiff(leftLabel, rightLabel string, left, right []byte, leftSide, rightSide rulesync.DiffSide) *rulesync.Diff {
+	diff := &rulesync.Diff{
+		LeftLabel: leftLabel, RightLabel: rightLabel,
+		LeftSide: leftSide, RightSide: rightSide, Changed: rulesync.ChangedUnknown,
+	}
 	if isBinaryContent(left) || isBinaryContent(right) || len(left) > rulesync.MaxDiffBytes || len(right) > rulesync.MaxDiffBytes {
 		diff.Binary = true
 		return diff

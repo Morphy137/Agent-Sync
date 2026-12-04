@@ -160,9 +160,10 @@
       "button_aria": "Review {file}",
       "title": "Review changes",
       "subtitle": "{rule} → {destination} · {file} · {status}",
-      "use_source": "Use source",
-      "use_target": "Use this version",
-      "keep_local": "Keep the local version and stop syncing this file"
+      "stop_sync": "Stop syncing this file",
+      "stop_sync_confirm": "{file} will stay as it is on this PC and AgentSync will no longer update it in {destination}.",
+      "stop_sync_button": "Stop syncing",
+      "backup_note": "A backup of the replaced file is created first."
     },
     "toast": {
       "synced": "Sync complete: {written} files written, {captured} source files updated, {skipped} need review.",

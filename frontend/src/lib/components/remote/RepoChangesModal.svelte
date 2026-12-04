@@ -6,14 +6,13 @@
     GitCommitHorizontal,
     TriangleAlert,
   } from "@lucide/svelte";
-  import type { RepoDiffMode } from "../../api";
-  import { api } from "../../api";
-  import type { DiffAction } from "../../diff/types";
+  import { api, parseError, type RepoDiffMode } from "../../api";
+  import { fileNavigation } from "../../diff/types";
   import { t } from "../../i18n";
   import { appState } from "../../stores/appState.svelte";
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
-  import DiffModal from "../DiffModal.svelte";
+  import DiffModal from "../diff/DiffModal.svelte";
   import { reportError } from "./reportError";
   import { diffModeTitle } from "./repoChanges";
   import { RepoDiffViewer } from "./repoDiffViewer.svelte";
@@ -29,7 +28,10 @@
 
   const viewer = new RepoDiffViewer();
 
-  let keptPaths = $state<string[]>([]);
+  const REPO_ROOT_ID = "repo";
+  const PLAN_CHANGED = "plan_changed";
+
+  let savingMerge = $state(false);
   let pendingDiscard = $state<string | null>(null);
   let discardingPath = $state<string | null>(null);
 
@@ -50,52 +52,72 @@
   $effect(() => {
     if (!open) return;
     untrack(() => {
-      keptPaths = [];
       pendingDiscard = null;
       viewer.close();
     });
   });
 
-  const diffActions = $derived.by<DiffAction[]>(() => {
-    const path = viewer.path;
-    const closeAction: DiffAction = { label: t("common.close"), onclick: () => viewer.close() };
-    if (viewer.mode !== "working" || !discardablePaths.has(path)) return [closeAction];
-    return [
-      {
-        label: t("remote.changes.take_repo"),
-        onclick: () => {
-          pendingDiscard = path;
-          viewer.close();
-        },
-      },
-      {
-        label: t("remote.changes.keep_mine"),
-        variant: "primary",
-        onclick: () => {
-          keep(path);
-          viewer.close();
-        },
-      },
-    ];
+  const listOf = (path: string) => [localChanges, outsideChanges].find((l) => l.includes(path));
+  /** Only the user's own edits can be decided here; incoming changes and conflicts are for Sync. */
+  const decidable = $derived(viewer.mode === "working" && discardablePaths.has(viewer.path));
+  const diffFiles = $derived.by(() => {
+    const list = listOf(viewer.path) ?? [];
+    return fileNavigation(list, list.indexOf(viewer.path), (path) =>
+      viewer.show(path, viewer.mode)
+    );
+  });
+  const diffNote = $derived.by(() => {
+    if (!decidable) return undefined;
+    return localChanges.includes(viewer.path)
+      ? t("remote.changes.note_upload")
+      : t("remote.changes.note_outside");
   });
 
-  function keep(path: string) {
-    if (pendingDiscard === path) pendingDiscard = null;
-    if (!keptPaths.includes(path)) keptPaths = [...keptPaths, path];
+  async function takeRepoVersion() {
+    if (discardingPath) return;
+    discardingPath = viewer.path;
+    try {
+      await discard(viewer.path);
+      viewer.close();
+      await appState.refreshAll();
+    } catch (err) {
+      reportError(err);
+    } finally {
+      discardingPath = null;
+    }
   }
 
-  function askDiscard(path: string) {
-    keptPaths = keptPaths.filter((p) => p !== path);
-    pendingDiscard = path;
+  async function saveMerged(content: string) {
+    const side = viewer.diff?.rightSide;
+    if (!side || savingMerge) return;
+    const { path, mode } = viewer;
+    savingMerge = true;
+    try {
+      await api.saveBrowserFile(REPO_ROOT_ID, path, content, side.hash, side.path);
+      appState.addToast("success", t("remote.changes.merged_toast", { path }));
+      viewer.close();
+      await appState.refreshAll();
+    } catch (err) {
+      if (parseError(err).code === PLAN_CHANGED) {
+        appState.addToast("error", t("errors.file_changed", { path }));
+        await viewer.show(path, mode);
+      } else reportError(err);
+    } finally {
+      savingMerge = false;
+    }
+  }
+
+  async function discard(path: string) {
+    await api.discardRepoFile(path);
+    appState.addToast("success", t("remote.changes.discarded_toast", { path }));
   }
 
   async function confirmDiscard(path: string) {
     if (discardingPath) return;
     discardingPath = path;
     try {
-      await api.discardRepoFile(path);
+      await discard(path);
       pendingDiscard = null;
-      appState.addToast("success", t("remote.changes.discarded_toast", { path }));
       await appState.refreshAll();
     } catch (err) {
       reportError(err);
@@ -114,9 +136,6 @@
   <li class="file-row">
     <div class="file-line">
       <span class="file-path" title={path}>{path}</span>
-      {#if keptPaths.includes(path)}
-        <span class="kept-tag">{t("remote.changes.kept_tag")}</span>
-      {/if}
       <div class="file-actions">
         <Button
           size="sm"
@@ -130,17 +149,9 @@
         {#if discardable}
           <Button
             size="sm"
-            variant="ghost"
-            ariaLabel={t("remote.changes.keep_mine_for", { path })}
-            onclick={() => keep(path)}
-          >
-            {t("remote.changes.keep_mine")}
-          </Button>
-          <Button
-            size="sm"
             variant="secondary"
             ariaLabel={t("remote.changes.take_repo_for", { path })}
-            onclick={() => askDiscard(path)}
+            onclick={() => (pendingDiscard = path)}
           >
             {t("remote.changes.take_repo")}
           </Button>
@@ -178,15 +189,15 @@
       <p class="legend-title">{t("remote.changes.legend_title")}</p>
       <dl class="legend-list">
         <div>
-          <dt>{t("diff.labels.repository")}</dt>
+          <dt>{t("diff.roles.repository")}</dt>
           <dd>{t("remote.changes.legend_repository")}</dd>
         </div>
         <div>
-          <dt>{t("diff.labels.local")}</dt>
+          <dt>{t("diff.roles.this_pc")}</dt>
           <dd>{t("remote.changes.legend_local")}</dd>
         </div>
         <div>
-          <dt>{t("diff.labels.remote")}</dt>
+          <dt>{t("diff.roles.server")}</dt>
           <dd>{t("remote.changes.legend_remote")}</dd>
         </div>
       </dl>
@@ -301,7 +312,14 @@
   subtitle={viewer.path}
   diff={viewer.diff}
   loading={viewer.loading}
-  actions={diffActions}
+  busy={discardingPath !== null || savingMerge}
+  choices={decidable ? ["left", "right"] : []}
+  inPlace="right"
+  onkeep={takeRepoVersion}
+  onmerge={decidable ? saveMerged : undefined}
+  mergeTargets={["right"]}
+  note={diffNote}
+  files={diffFiles}
   onclose={() => viewer.close()}
 />
 
@@ -449,17 +467,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .kept-tag {
-    flex-shrink: 0;
-    font-size: 11px;
-    font-weight: var(--weight-medium);
-    color: var(--dot-ok);
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-xs);
-    background-color: var(--surface);
-    box-shadow: var(--elev-1);
   }
 
   .file-actions {

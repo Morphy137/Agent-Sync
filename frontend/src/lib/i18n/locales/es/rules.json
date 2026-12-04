@@ -160,9 +160,10 @@
       "button_aria": "Revisar {file}",
       "title": "Revisar cambios",
       "subtitle": "{rule} → {destination} · {file} · {status}",
-      "use_source": "Usar el origen",
-      "use_target": "Usar esta versión",
-      "keep_local": "Conservar la versión local y dejar de sincronizar este archivo"
+      "stop_sync": "Dejar de sincronizar este archivo",
+      "stop_sync_confirm": "{file} quedará como está en este PC y AgentSync ya no lo actualizará en {destination}.",
+      "stop_sync_button": "Dejar de sincronizar",
+      "backup_note": "Antes se crea una copia de seguridad del archivo reemplazado."
     },
     "toast": {
       "synced": "Sincronización terminada: {written} archivos escritos, {captured} archivos de origen actualizados y {skipped} por revisar.",

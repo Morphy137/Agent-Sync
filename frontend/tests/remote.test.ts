@@ -7,6 +7,7 @@ const mockApi = vi.hoisted(() => ({
   connectRemote: vi.fn(),
   getRepoFileDiff: vi.fn(),
   discardRepoFile: vi.fn(),
+  saveBrowserFile: vi.fn(),
   getConfig: vi.fn(),
   getGitInfo: vi.fn(),
   getStatus: vi.fn(),
@@ -19,6 +20,10 @@ vi.mock("../src/lib/api", async (importOriginal) => ({
 
 import ConnectRemoteModal from "../src/lib/components/remote/ConnectRemoteModal.svelte";
 import RepoChangesModal from "../src/lib/components/remote/RepoChangesModal.svelte";
+
+function diffSide(role: string) {
+  return { role, name: "", path: "C:/repo/AGENTS.md", exists: true, modTime: "", hash: role };
+}
 
 function stubRefresh() {
   mockApi.getConfig.mockResolvedValue({ rootPath: "C:/repo" });
@@ -102,18 +107,37 @@ describe("RepoChangesModal.svelte", () => {
   it("opens the diff of a local change", async () => {
     mockApi.getRepoFileDiff.mockResolvedValue({
       leftLabel: "repository",
-      rightLabel: "local",
+      rightLabel: "this_pc",
+      changed: "right",
+      leftSide: diffSide("repository"),
+      rightSide: diffSide("this_pc"),
       left: "a\n",
       right: "b\n",
       binary: false,
       transform: false,
     });
-    const { findByRole, findByText } = render(RepoChangesModal, { open: true, onclose: vi.fn() });
+    const { findByRole, findByText, getByRole, queryByRole } = render(RepoChangesModal, {
+      open: true,
+      onclose: vi.fn(),
+    });
 
     await fireEvent.click(await findByRole("button", { name: "View changes in shared/AGENTS.md" }));
     await waitFor(() =>
       expect(mockApi.getRepoFileDiff).toHaveBeenCalledWith("shared/AGENTS.md", "working")
     );
-    expect(await findByText("Left: Repository · Right: This PC")).toBeDefined();
+    expect(await findByText("Only This PC changed since the last sync.")).toBeDefined();
+    // the user's own version is already in place: there is nothing to apply until they choose
+    expect(queryByRole("button", { name: /Replace the file/ })).toBeNull();
+    await fireEvent.click(getByRole("radio", { name: "Choose block by block" }));
+    await fireEvent.click(getByRole("button", { name: "Save the merged version to this PC" }));
+    await waitFor(() =>
+      expect(mockApi.saveBrowserFile).toHaveBeenCalledWith(
+        "repo",
+        "shared/AGENTS.md",
+        "b\n",
+        "this_pc",
+        "C:/repo/AGENTS.md"
+      )
+    );
   });
 });

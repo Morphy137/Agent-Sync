@@ -139,16 +139,53 @@ type Resolution struct {
 	RelPath string `json:"relPath"`
 	Choice  string `json:"choice"`
 	Content string `json:"content,omitempty"`
+	// The expected hashes are DiffSide.Hash of the versions the user reviewed (empty for a missing
+	// file). Nil skips the check, so callers that never showed a diff keep working.
+	ExpectedSourceHash *string `json:"expectedSourceHash,omitempty"`
+	ExpectedTargetHash *string `json:"expectedTargetHash,omitempty"`
+}
+
+// Side roles: where a version of a file lives.
+const (
+	RoleRepository = "repository"
+	RoleThisPC     = "this_pc"
+	RoleServer     = "server"
+)
+
+// Changed values: which side differs from the last synced version.
+const (
+	ChangedLeft    = "left"
+	ChangedRight   = "right"
+	ChangedBoth    = "both"
+	ChangedNone    = "none"
+	ChangedUnknown = "unknown"
+)
+
+// DiffSide describes one version of a file.
+type DiffSide struct {
+	Role string `json:"role"`
+	// Name tells apart sides with the same role, e.g. the location or subscription name.
+	Name   string `json:"name"`
+	Path   string `json:"path"`
+	Exists bool   `json:"exists"`
+	// ModTime is RFC 3339, or empty when unknown.
+	ModTime string `json:"modTime"`
+	// Hash is the SHA-256 of the stored file, empty when it is missing. For transformed
+	// destinations the left hash belongs to the source file, not to the rendered text.
+	Hash string `json:"hash"`
 }
 
 // Diff holds both sides of a file for the diff view.
 type Diff struct {
-	LeftLabel  string `json:"leftLabel"`
-	RightLabel string `json:"rightLabel"`
-	Left       string `json:"left"`
-	Right      string `json:"right"`
-	Binary     bool   `json:"binary"`
-	Transform  bool   `json:"transform"`
+	LeftLabel  string   `json:"leftLabel"`
+	RightLabel string   `json:"rightLabel"`
+	Left       string   `json:"left"`
+	Right      string   `json:"right"`
+	Binary     bool     `json:"binary"`
+	Transform  bool     `json:"transform"`
+	LeftSide   DiffSide `json:"leftSide"`
+	RightSide  DiffSide `json:"rightSide"`
+	Changed    string   `json:"changed"`
 }
 
 // Engine evaluates and applies rules against the local file system.

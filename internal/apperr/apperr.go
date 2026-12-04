@@ -21,6 +21,7 @@ const (
 	GitPushRejected      = "git_push_rejected"
 	TargetNotFound       = "target_not_found"
 	PlanChanged          = "plan_changed"
+	FileChanged          = "file_changed"
 	UnresolvedConflicts  = "unresolved_conflicts"
 	BackupFailed         = "backup_failed"
 	BackupNotFound       = "backup_not_found"

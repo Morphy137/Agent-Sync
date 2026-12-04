@@ -733,6 +733,28 @@ export namespace rulesync {
 		    return a;
 		}
 	}
+	export class DiffSide {
+	    role: string;
+	    name: string;
+	    path: string;
+	    exists: boolean;
+	    modTime: string;
+	    hash: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new DiffSide(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.role = source["role"];
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.exists = source["exists"];
+	        this.modTime = source["modTime"];
+	        this.hash = source["hash"];
+	    }
+	}
 	export class Diff {
 	    leftLabel: string;
 	    rightLabel: string;
@@ -740,6 +762,9 @@ export namespace rulesync {
 	    right: string;
 	    binary: boolean;
 	    transform: boolean;
+	    leftSide: DiffSide;
+	    rightSide: DiffSide;
+	    changed: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Diff(source);
@@ -753,8 +778,30 @@ export namespace rulesync {
 	        this.right = source["right"];
 	        this.binary = source["binary"];
 	        this.transform = source["transform"];
+	        this.leftSide = this.convertValues(source["leftSide"], DiffSide);
+	        this.rightSide = this.convertValues(source["rightSide"], DiffSide);
+	        this.changed = source["changed"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
+	
 	
 	export class RuleStatus {
 	    rule: rules.Rule;
@@ -836,6 +883,8 @@ export namespace rulesync {
 	    relPath: string;
 	    choice: string;
 	    content?: string;
+	    expectedSourceHash?: string;
+	    expectedTargetHash?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Resolution(source);
@@ -848,6 +897,8 @@ export namespace rulesync {
 	        this.relPath = source["relPath"];
 	        this.choice = source["choice"];
 	        this.content = source["content"];
+	        this.expectedSourceHash = source["expectedSourceHash"];
+	        this.expectedTargetHash = source["expectedTargetHash"];
 	    }
 	}
 
