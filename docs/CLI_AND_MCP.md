@@ -143,7 +143,7 @@ documented in [Headless operations](HEADLESS_OPERATIONS.md), with CLI equivalent
 | `status` | Root, git state, pending work, rule counts, unmapped aliases | read-only, no network |
 | `set_root` | Set the repository root folder | |
 | `plan_sync` | Fetch and preview a full sync; returns a `fingerprint` | read-only, network |
-| `sync` | Pull, apply rules, commit, push (pass the plan `fingerprint`; `resolutions` — `{path, resolution: keep_repo or keep_local}` — for conflicts) | network |
+| `sync` | Pull, apply rules, commit, push (pass the plan `fingerprint`; `resolutions` — `{path, resolution: keep_repo, keep_local or merge with content}` — for conflicts) | network |
 | `sync_rules` | Apply pending rule changes only (no git) | writes files, with backups |
 | `list_rules` / `get_rule` | Rules with destination states and per-file status | read-only |
 | `add_rule` | New rule; destinations without `path` get AgentSync's suggestion | |

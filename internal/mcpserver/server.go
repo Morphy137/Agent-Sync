@@ -259,7 +259,7 @@ type RestoreBackupInput struct {
 // SyncInput executes a full sync.
 type SyncInput struct {
 	Fingerprint string                            `json:"fingerprint,omitempty" jsonschema:"fingerprint from plan_sync; the sync aborts with plan_changed if things changed since. Omit to plan and run in one step"`
-	Resolutions []orchestrator.ConflictResolution `json:"resolutions,omitempty" jsonschema:"decisions for plan conflicts: {path (repository-relative file), resolution: keep_repo or keep_local}"`
+	Resolutions []orchestrator.ConflictResolution `json:"resolutions,omitempty" jsonschema:"decisions for plan conflicts: {path (repository-relative file), resolution: keep_repo, keep_local or merge (merge writes content); optional expectedLocalHash/expectedRepoHash (SHA-256 of the versions decided on, empty for a missing file) refuse the sync if either changed}"`
 }
 
 // RulesOutput lists rules with status.

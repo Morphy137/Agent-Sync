@@ -23,6 +23,7 @@ const (
 	binarySniffBytes         = 8000
 	diffModeWorking          = "working"
 	diffModeIncoming         = "incoming"
+	diffModeConflict         = "conflict"
 	headRev                  = "HEAD"
 	upstreamRev              = "@{u}"
 	diffLabelRepo            = "repository"
@@ -414,7 +415,8 @@ func (s *Service) ConnectRemote(url string) (*gitops.ConnectRemoteResult, error)
 	return res, nil
 }
 
-// GetRepoFileDiff compares a repo file: "working" = HEAD vs working tree, "incoming" = HEAD vs upstream.
+// GetRepoFileDiff compares a repo file: "working" = HEAD vs working tree, "incoming" = HEAD vs upstream,
+// "conflict" = working tree vs upstream, the two versions a sync conflict chooses between.
 func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -438,11 +440,7 @@ func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) 
 
 	switch mode {
 	case diffModeWorking:
-		working, readErr := os.ReadFile(abs)
-		if readErr != nil && !os.IsNotExist(readErr) {
-			return nil, apperr.Wrap(apperr.Unknown, readErr)
-		}
-		side, err := rulesync.DescribeFile(rulesync.RoleThisPC, "", abs)
+		working, side, err := workingVersion(abs)
 		if err != nil {
 			return nil, err
 		}
@@ -458,8 +456,31 @@ func (s *Service) GetRepoFileDiff(relPath, mode string) (*rulesync.Diff, error) 
 		diff := buildDiff(diffLabelRepo, diffLabelServer, head, upstream, committedHead, server)
 		diff.Changed = incomingChangedSide(s.cfg.RootPath, relPath)
 		return diff, nil
+	case diffModeConflict:
+		working, side, err := workingVersion(abs)
+		if err != nil {
+			return nil, err
+		}
+		upstream, inUpstream, err := runner.ShowFile(upstreamRev, relPath)
+		if err != nil {
+			return nil, err
+		}
+		incoming := committedSide(rulesync.RoleRepository, s.cfg.RootPath, upstreamRev, relPath, upstream, inUpstream)
+		diff := buildDiff(diffLabelThisPC, diffLabelRepo, working, upstream, side, incoming)
+		diff.Changed = rulesync.ChangedBoth
+		return diff, nil
 	}
 	return nil, apperr.New(apperr.Unknown).WithParam("mode", mode)
+}
+
+// workingVersion reads a repository file as it is on disk; a missing file reads as empty.
+func workingVersion(abs string) ([]byte, rulesync.DiffSide, error) {
+	content, err := os.ReadFile(abs)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, rulesync.DiffSide{}, apperr.Wrap(apperr.Unknown, err)
+	}
+	side, err := rulesync.DescribeFile(rulesync.RoleThisPC, "", abs)
+	return content, side, err
 }
 
 // DiscardRepoFile reverts a local repo change to the committed version (backup first).

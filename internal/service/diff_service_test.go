@@ -62,4 +62,15 @@ func TestRepoFileDiffDescribesSides(t *testing.T) {
 		working.Changed != rulesync.ChangedRight {
 		t.Fatalf("a new empty file must differ from a missing one: %+v", working)
 	}
+
+	write("a.md", "local\n")
+	conflict, err := svc.GetRepoFileDiff("a.md", "conflict")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if conflict.Left != "local\n" || conflict.Right != "server\n" ||
+		conflict.LeftSide.Role != rulesync.RoleThisPC || conflict.RightSide.Role != rulesync.RoleRepository ||
+		conflict.Changed != rulesync.ChangedBoth || conflict.LeftSide.Hash == "" || conflict.RightSide.Hash == "" {
+		t.Fatalf("a conflict compares this PC with the incoming repository version: %+v", conflict)
+	}
 }

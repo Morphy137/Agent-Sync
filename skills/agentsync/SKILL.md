@@ -94,7 +94,8 @@ when modifying categorized rules.
 5. **Apply** — `sync_rules` writes rule destinations only (backups first). For a full sync with git
    (pull, commit, push) call `plan_sync`, show the user the plan, then `sync` with its `fingerprint`.
    If the plan lists `conflicts` (a repository file edited here and on the remote), ask which version
-   to keep and pass `resolutions` `{path, resolution: keep_repo | keep_local}` (CLI:
+   to keep and pass `resolutions` `{path, resolution: keep_repo | keep_local | merge}` (`merge` needs `content`; optional
+   `expectedLocalHash`/`expectedRepoHash` stop the sync if either version changed; CLI:
    `--resolve PATH=keep_repo|keep_local`); the discarded or set-aside local version is backed up.
 6. **Review** — `list_rules` / `get_rule` show per-file status; use `rule_diff` and
    `resolve_rule_file` for conflicts after asking the user which version to keep.
