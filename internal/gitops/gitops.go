@@ -5,15 +5,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode"
 
@@ -53,6 +56,18 @@ const (
 	maxBackupBranchAttempts = 100
 	// checkIgnoreNoMatchExitCode is the exit status of git check-ignore when no path is ignored.
 	checkIgnoreNoMatchExitCode = 1
+	// missingRevExitCode is the exit status of "rev-parse --verify --quiet" for a missing revision.
+	missingRevExitCode = 1
+	// headRev names the checked out commit.
+	headRev = "HEAD"
+	// porcelainPathOffset is where the path starts in a "git status --porcelain=v1" entry.
+	porcelainPathOffset = 3
+	// deletedMode is the file mode git uses for a path that does not exist.
+	deletedMode = "000000"
+	// rawDiffHeaderFields is the number of fields before the path in "git diff --raw" records.
+	rawDiffHeaderFields = 5
+	// tempDirPattern names the temporary folders used for indexes and worktrees.
+	tempDirPattern = "agentsync-git-"
 )
 
 // hardeningArgs are global git options prepended to every invocation.
@@ -98,11 +113,12 @@ func newGitCommand(ctx context.Context, dir string, args ...string) *exec.Cmd {
 
 // execGit runs a hardened git command and returns raw stdout and trimmed stderr.
 func execGit(timeout time.Duration, dir string, args ...string) (stdout string, stderr string, err error) {
-	return execGitWithInput(timeout, dir, "", args...)
+	return execGitWithInput(timeout, dir, "", nil, args...)
 }
 
-// execGitWithInput is execGit with data piped to the command's standard input.
-func execGitWithInput(timeout time.Duration, dir, stdin string, args ...string) (stdout string, stderr string, err error) {
+// execGitWithInput is execGit with data piped to the command's standard input and extra
+// environment variables ("KEY=value").
+func execGitWithInput(timeout time.Duration, dir, stdin string, env []string, args ...string) (stdout string, stderr string, err error) {
 	if !IsInstalled() {
 		return "", "", apperr.New(apperr.GitNotInstalled)
 	}
@@ -111,6 +127,7 @@ func execGitWithInput(timeout time.Duration, dir, stdin string, args ...string) 
 	defer cancel()
 
 	cmd := newGitCommand(ctx, dir, args...)
+	cmd.Env = append(cmd.Env, env...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
@@ -157,6 +174,22 @@ func (g *GitRunner) runCmdTimeout(timeout time.Duration, args ...string) (string
 		combined = outStr
 	}
 	return outStr, mapGitError(err, combined)
+}
+
+// runCmdWithInput executes a local git command with data on its standard input and extra environment
+// variables, returning raw stdout.
+func (g *GitRunner) runCmdWithInput(stdin string, env []string, args ...string) (string, error) {
+	out, errStr, err := execGitWithInput(GitCommandTimeout, g.Root, stdin, env, args...)
+	if err == nil {
+		return out, nil
+	}
+	if appErr, ok := err.(*apperr.Error); ok {
+		return "", appErr
+	}
+	if errStr == "" {
+		errStr = strings.TrimSpace(out)
+	}
+	return out, mapGitError(err, errStr)
 }
 
 // runCmd executes a git command in the repository root directory with standard environment and flags.
@@ -214,7 +247,8 @@ func mapGitError(cause error, stderr string) error {
 	if strings.Contains(lower, "local changes to the following files would be overwritten") ||
 		strings.Contains(lower, "cannot pull with rebase: you have unstaged changes") ||
 		strings.Contains(lower, "please commit or stash them") ||
-		strings.Contains(lower, "untracked working tree files would be overwritten") {
+		strings.Contains(lower, "untracked working tree files would be overwritten") ||
+		strings.Contains(lower, "would lose untracked files") {
 		return apperr.Wrap(apperr.GitDirtyWorktree, cause)
 	}
 	if strings.Contains(lower, "non-fast-forward") ||
@@ -570,6 +604,22 @@ func (g *GitRunner) StatusPorcelain() ([]ChangedPath, error) {
 	return results, nil
 }
 
+// PendingPaths lists the paths that differ from HEAD. Unlike StatusPorcelain, a rename is reported
+// as both its old and its new path, so each one can be committed or discarded.
+func (g *GitRunner) PendingPaths() ([]string, error) {
+	out, err := g.runCmdRaw("status", "--porcelain=v1", "-z", "-uall", "--no-renames")
+	if err != nil {
+		return nil, err
+	}
+	paths := []string{}
+	for _, entry := range splitNul(out) {
+		if len(entry) > porcelainPathOffset {
+			paths = append(paths, entry[porcelainPathOffset:])
+		}
+	}
+	return paths, nil
+}
+
 // HasWorktreeData includes ignored files so local edits are not lost.
 func (g *GitRunner) HasWorktreeData() (bool, error) {
 	out, err := g.runCmdRaw("status", "--porcelain=v1", "-z", "-uall", "--ignored")
@@ -597,13 +647,14 @@ func (g *GitRunner) HasLocalData() (bool, error) {
 	return false, nil
 }
 
-// IncomingChangedFiles returns the list of files modified between HEAD and upstream.
+// IncomingChangedFiles returns the list of files modified between HEAD and upstream. Renames are
+// reported as both the old and the new path.
 func (g *GitRunner) IncomingChangedFiles() ([]string, error) {
 	if !g.HasUpstream() {
 		return []string{}, nil
 	}
 
-	out, err := g.runCmdRaw("diff", "--name-only", "-z", "HEAD...@{u}")
+	out, err := g.runCmdRaw("diff", "--name-only", "--no-renames", "-z", "HEAD...@{u}")
 	if err != nil {
 		return nil, err
 	}
@@ -629,16 +680,96 @@ func (g *GitRunner) PullFastForward() error {
 	return err
 }
 
-// PullRebase performs a pull with rebase, aborting if conflicts occur.
+// PullRebase fetches and rebases the local commits onto the upstream (see RebaseOntoUpstream).
 func (g *GitRunner) PullRebase() error {
-	_, err := g.runCmd("pull", "--rebase")
+	if _, err := g.runCmd("fetch"); err != nil {
+		return err
+	}
+	return g.RebaseOntoUpstream()
+}
+
+// RebaseOntoUpstream replays the local commits on the already fetched upstream without any network
+// access. The rebase runs in a temporary worktree, and the result is then checked out over the real
+// one, so uncommitted changes are never stashed or touched: git keeps them when the incoming files
+// are others and refuses the whole update (GitDirtyWorktree) when they overlap. On any conflict the
+// repository stays as it was.
+func (g *GitRunner) RebaseOntoUpstream() error {
+	upstream, err := g.runCmd("rev-parse", "--symbolic-full-name", "@{u}")
 	if err != nil {
-		// If rebase fails, abort cleanly
-		_, _ = g.runCmd("rebase", "--abort")
-		if appErr, ok := err.(*apperr.Error); ok && appErr.Code == apperr.GitDirtyWorktree {
+		return apperr.Wrap(apperr.GitNoRemote, err)
+	}
+	branch, err := g.runCmd("branch", "--show-current")
+	if err != nil {
+		return err
+	}
+	if branch == "" {
+		return apperr.New(apperr.GitNoRemote)
+	}
+	if err := g.ensureNoOperationInProgress(); err != nil {
+		return err
+	}
+	head, err := g.HeadCommit()
+	if err != nil {
+		return err
+	}
+	rebased, err := g.rebaseInTemporaryWorktree(head, upstream)
+	if err != nil {
+		return err
+	}
+
+	// Another program may have committed while the rebase was running.
+	current, err := g.HeadCommit()
+	if err != nil {
+		return err
+	}
+	if current != head {
+		return apperr.New(apperr.PlanChanged)
+	}
+	_, err = g.runCmd("checkout", "--quiet", "--no-overwrite-ignore", "--no-track", "-B", branch, rebased)
+	return err
+}
+
+// rebaseInTemporaryWorktree rebases head onto upstream away from the real worktree and returns the
+// resulting commit.
+func (g *GitRunner) rebaseInTemporaryWorktree(head, upstream string) (string, error) {
+	base, err := os.MkdirTemp("", tempDirPattern)
+	if err != nil {
+		return "", apperr.Wrap(apperr.WriteFailed, err)
+	}
+	worktree := filepath.Join(base, "rebase")
+	defer func() {
+		_, _ = g.runCmd("worktree", "remove", "--force", "--force", worktree)
+		_ = os.RemoveAll(base)
+		_, _ = g.runCmd("worktree", "prune")
+	}()
+	if _, err := g.runCmd("worktree", "add", "--quiet", "--detach", worktree, head); err != nil {
+		return "", err
+	}
+
+	temp := NewRunner(worktree)
+	if _, err := temp.runCmd("-c", "rebase.updateRefs=false", "rebase", "--fork-point", upstream); err != nil {
+		if apperr.HasCode(err, apperr.Unknown) {
+			return "", apperr.Wrap(apperr.GitRebaseConflict, err)
+		}
+		return "", err
+	}
+	return temp.HeadCommit()
+}
+
+// ensureNoOperationInProgress refuses to touch history while the user has an unfinished merge,
+// cherry-pick, revert or rebase.
+func (g *GitRunner) ensureNoOperationInProgress() error {
+	for _, name := range []string{"MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"} {
+		gitPath, err := g.runCmd("rev-parse", "--git-path", name)
+		if err != nil {
 			return err
 		}
-		return apperr.Wrap(apperr.GitRebaseConflict, err)
+		if !filepath.IsAbs(gitPath) {
+			gitPath = filepath.Join(g.Root, gitPath)
+		}
+		if _, err := os.Lstat(gitPath); err == nil {
+			return apperr.Wrap(apperr.GitRebaseConflict, fmt.Errorf("unfinished git operation: %s", name))
+		}
 	}
 	return nil
 }
@@ -648,7 +779,7 @@ func (g *GitRunner) PullRebase() error {
 func (g *GitRunner) ignoredPaths(paths []string) map[string]bool {
 	ignored := make(map[string]bool)
 	stdin := strings.Join(paths, "\x00") + "\x00"
-	out, _, err := execGitWithInput(GitCommandTimeout, g.Root, stdin, "check-ignore", "-z", "--stdin")
+	out, _, err := execGitWithInput(GitCommandTimeout, g.Root, stdin, nil, "check-ignore", "-z", "--stdin")
 	var exitErr *exec.ExitError
 	if err != nil && !(errors.As(err, &exitErr) && exitErr.ExitCode() == checkIgnoreNoMatchExitCode) {
 		return ignored
@@ -659,62 +790,236 @@ func (g *GitRunner) ignoredPaths(paths []string) map[string]bool {
 	return ignored
 }
 
-// CommitPaths stages the specified paths and creates a commit. Paths excluded by .gitignore are
-// skipped, because git add refuses them. If there is nothing to commit, it returns nil without error.
+// CommitPaths commits the given paths (files or folders) as they are in the worktree: additions,
+// edits and deletions. Anything else the user had staged stays staged and out of the commit. Paths
+// excluded by .gitignore are not added. If there is nothing to commit, it returns nil.
 func (g *GitRunner) CommitPaths(paths []string, message string) error {
 	if len(paths) == 0 {
 		return nil
 	}
-
-	ignored := g.ignoredPaths(paths)
-	if len(ignored) > 0 {
-		kept := make([]string, 0, len(paths))
-		for _, p := range paths {
-			if !ignored[filepath.ToSlash(p)] {
-				kept = append(kept, p)
-			}
-		}
-		paths = kept
-		if len(paths) == 0 {
-			return nil
-		}
-	}
-
-	args := append([]string{"add", "--"}, paths...)
-	if _, err := g.runCmd(args...); err != nil {
+	if err := g.ensureNoOperationInProgress(); err != nil {
 		return err
 	}
-
-	// Check if anything is actually staged
-	if _, err := g.runCmd("diff", "--cached", "--quiet"); err == nil {
-		// Exit code 0 means no staged changes
-		return nil
+	cleaned := make([]string, len(paths))
+	for i, p := range paths {
+		cleaned[i] = path.Clean(filepath.ToSlash(p))
 	}
 
-	out, err := g.runCmd("commit", "-m", message)
+	if err := g.stagePaths(cleaned); err != nil {
+		return err
+	}
+	base, err := g.headTree()
 	if err != nil {
-		lower := strings.ToLower(out + " " + err.Error())
-		if strings.Contains(lower, "nothing to commit") || strings.Contains(lower, "nothing added to commit") {
-			return nil
-		}
 		return err
+	}
+	entries, err := g.stagedEntries(base, cleaned)
+	if err != nil || len(entries) == 0 {
+		return err
+	}
+	return g.commitEntries(base, entries, message)
+}
+
+// stagePaths updates the index with the worktree state of paths. The paths travel through standard
+// input because a long list does not fit in a Windows command line.
+func (g *GitRunner) stagePaths(paths []string) error {
+	ignored := g.ignoredPaths(paths)
+	var present, missing []string
+	for _, p := range paths {
+		_, err := os.Lstat(filepath.Join(g.Root, filepath.FromSlash(p)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR):
+			missing = append(missing, p)
+		case !ignored[p]:
+			present = append(present, p)
+		}
+	}
+	if len(missing) > 0 {
+		if err := g.runWithPathspecs(missing, "rm", "--cached", "-r", "-f", "--quiet", "--ignore-unmatch"); err != nil {
+			return err
+		}
+	}
+	if len(present) > 0 {
+		return g.runWithPathspecs(present, "add")
 	}
 	return nil
 }
 
-// DiscardPath restores a tracked file to HEAD or removes an untracked file.
-func (g *GitRunner) DiscardPath(relPath string) (string, error) {
-	out, err := g.runCmd("checkout", "--", relPath)
+// runWithPathspecs runs a git command on literal paths passed through standard input.
+func (g *GitRunner) runWithPathspecs(paths []string, args ...string) error {
+	full := append([]string{"--literal-pathspecs"}, args...)
+	full = append(full, "--pathspec-from-file=-", "--pathspec-file-nul")
+	_, err := g.runCmdWithInput(strings.Join(paths, "\x00")+"\x00", nil, full...)
+	return err
+}
+
+// headTree returns HEAD, or the empty tree when the branch has no commits yet.
+func (g *GitRunner) headTree() (string, error) {
+	exists, err := g.headExists()
 	if err != nil {
-		fullPath := filepath.Join(g.Root, filepath.FromSlash(relPath))
-		if fi, statErr := os.Stat(fullPath); statErr == nil && !fi.IsDir() {
-			if rmErr := os.Remove(fullPath); rmErr == nil {
-				return "", nil
+		return "", err
+	}
+	if exists {
+		return headRev, nil
+	}
+	return g.runCmd("hash-object", "-w", "-t", "tree", "--stdin")
+}
+
+// headExists reports whether HEAD points to a commit. A failure to find out is an error, never "no".
+func (g *GitRunner) headExists() (bool, error) {
+	_, errStr, err := execGit(GitCommandTimeout, g.Root, "rev-parse", "--verify", "--quiet", headRev)
+	if err == nil {
+		return true, nil
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == missingRevExitCode && errStr == "" {
+		return false, nil
+	}
+	if appErr, ok := err.(*apperr.Error); ok {
+		return false, appErr
+	}
+	return false, mapGitError(err, errStr)
+}
+
+// ignoresCase reports whether the repository lives on a case-insensitive file system.
+func (g *GitRunner) ignoresCase() bool {
+	value, err := g.runCmd("config", "--type=bool", "--get", "core.ignorecase")
+	return err == nil && value == "true"
+}
+
+// stagedEntries returns "update-index --index-info" records for the staged differences with base
+// that fall under paths, deletions first so a folder can be replaced by a file.
+func (g *GitRunner) stagedEntries(base string, paths []string) ([]string, error) {
+	prefix, err := g.runCmd("rev-parse", "--show-prefix")
+	if err != nil {
+		return nil, err
+	}
+	normalize := func(p string) string { return p }
+	if g.ignoresCase() {
+		normalize = strings.ToLower
+	}
+	selected := make(map[string]bool, len(paths))
+	for _, p := range paths {
+		selected[normalize(path.Join(prefix, p))] = true
+	}
+	isSelected := func(p string) bool {
+		for p = normalize(p); ; p = path.Dir(p) {
+			if selected[p] {
+				return true
+			}
+			if p == "." {
+				return false
 			}
 		}
+	}
+
+	out, err := g.runCmdRaw("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", base)
+	if err != nil {
+		return nil, err
+	}
+	var deleted, written []string
+	records := strings.Split(out, "\x00")
+	for i := 0; i+1 < len(records); i += 2 {
+		header, file := strings.Fields(strings.TrimPrefix(records[i], ":")), records[i+1]
+		if len(header) != rawDiffHeaderFields {
+			return nil, apperr.Wrap(apperr.Unknown, fmt.Errorf("unexpected git diff record %q", records[i]))
+		}
+		if !isSelected(file) {
+			continue
+		}
+		mode, object := header[1], header[3]
+		entry := mode + " " + object + "\t" + file
+		if mode == deletedMode {
+			deleted = append(deleted, entry)
+		} else {
+			written = append(written, entry)
+		}
+	}
+	return append(deleted, written...), nil
+}
+
+// commitEntries commits base plus entries through a temporary index, leaving the real one as it is.
+func (g *GitRunner) commitEntries(base string, entries []string, message string) error {
+	dir, err := os.MkdirTemp("", tempDirPattern)
+	if err != nil {
+		return apperr.Wrap(apperr.WriteFailed, err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	env := []string{"GIT_INDEX_FILE=" + filepath.Join(dir, "index")}
+
+	if _, err := g.runCmdWithInput("", env, "read-tree", base); err != nil {
+		return err
+	}
+	if _, err := g.runCmdWithInput(strings.Join(entries, "\x00")+"\x00", env, "update-index", "-z", "--index-info"); err != nil {
+		return err
+	}
+	_, err = g.runCmdWithInput("", env, "commit", "--quiet", "-m", message)
+	return err
+}
+
+// DiscardPath restores a file to its committed version, in the index and in the worktree, or removes
+// it when HEAD does not contain it. When git fails, or cannot tell whether the file is committed, the
+// file is left alone and the error is returned. Callers back up the file first.
+func (g *GitRunner) DiscardPath(relPath string) (string, error) {
+	cleanPath := path.Clean(filepath.ToSlash(relPath))
+	if !filepath.IsLocal(filepath.FromSlash(cleanPath)) {
+		return "", apperr.Wrap(apperr.Unknown, fmt.Errorf("path %q is outside the repository", relPath))
+	}
+	committed, isFile, err := g.findInHead(cleanPath)
+	if err != nil {
+		return "", err
+	}
+	target := cleanPath
+	if committed != "" {
+		target = committed
+	}
+	fullPath := filepath.Join(g.Root, filepath.FromSlash(target))
+	info, statErr := os.Lstat(fullPath)
+	isDir := statErr == nil && info.IsDir()
+
+	// Git would delete a whole folder, untracked files included, to put a file back in its place.
+	if isDir && (committed == "" || isFile) {
+		return "", apperr.Wrap(apperr.WriteFailed, fmt.Errorf("%q is a folder", relPath))
+	}
+	if committed != "" {
+		return g.runCmd("--literal-pathspecs", "checkout", "--quiet", headRev, "--", committed)
+	}
+
+	out, err := g.runCmd("--literal-pathspecs", "rm", "--cached", "-f", "--quiet", "--ignore-unmatch", "--", cleanPath)
+	if err != nil {
 		return out, err
 	}
-	return out, nil
+	if err := os.Remove(fullPath); err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR) {
+		return "", apperr.Wrap(apperr.WriteFailed, err)
+	}
+	return "", nil
+}
+
+// findInHead returns the name HEAD uses for relPath ("" when it is not committed) and whether it is a
+// file rather than a submodule. On case-insensitive file systems the name may differ in letter case.
+func (g *GitRunner) findInHead(relPath string) (name string, isFile bool, err error) {
+	exists, err := g.headExists()
+	if err != nil || !exists {
+		return "", false, err
+	}
+	out, err := g.runCmdRaw("ls-tree", "-r", "-z", headRev)
+	if err != nil {
+		return "", false, err
+	}
+	ignoreCase := g.ignoresCase()
+	for _, entry := range splitNul(out) {
+		meta, file, found := strings.Cut(entry, "\t")
+		if !found {
+			continue
+		}
+		fileIsBlob := strings.Contains(meta, " blob ")
+		if file == relPath {
+			return file, fileIsBlob, nil
+		}
+		if ignoreCase && strings.EqualFold(file, relPath) {
+			name, isFile = file, fileIsBlob
+		}
+	}
+	return name, isFile, nil
 }
 
 // Push pushes commits to upstream.
@@ -929,7 +1234,7 @@ func (g *GitRunner) FastForwardToUpstream() error {
 	if !g.HasUpstream() {
 		return apperr.New(apperr.GitNoRemote)
 	}
-	_, err := g.runCmd("merge", "--ff-only", "--no-overwrite-ignore", "@{u}")
+	_, err := g.runCmd("-c", "merge.autoStash=false", "merge", "--ff-only", "--no-overwrite-ignore", "@{u}")
 	return err
 }
 

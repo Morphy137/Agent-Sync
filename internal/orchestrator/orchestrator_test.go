@@ -488,3 +488,48 @@ func TestPlanSyncOnPlainFolderIsIdle(t *testing.T) {
 		t.Errorf("expected an idle plan without remote, got %+v", plan)
 	}
 }
+
+// Edits to .gitignore files, at any level, are pending changes that Sync commits.
+func TestGitignoreChangesArePendingAndCommitted(t *testing.T) {
+	a, b := setupTwoClonesWithBareRemote(t)
+	a.write(t, gitops.GitignoreFileName, "*.log\n")
+	a.write(t, "docs/"+gitops.GitignoreFileName, "drafts/\n")
+
+	plan, err := a.orch.PlanSync(a.cfg, a.st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.CommitPreview) != 2 || len(plan.DirtyOutside) != 0 || plan.Direction != orchestrator.DirectionUp {
+		t.Fatalf("expected both .gitignore files to be pending, got %+v", plan)
+	}
+	a.sync(t)
+	b.sync(t)
+	if strings.TrimSpace(b.read(t, gitops.GitignoreFileName)) != "*.log" || strings.TrimSpace(b.read(t, "docs/"+gitops.GitignoreFileName)) != "drafts/" {
+		t.Error("expected the .gitignore edits to reach the other computer")
+	}
+}
+
+// A local commit plus incoming commits must not be blocked by an unrelated edited file.
+func TestUnrelatedTrackedEditDoesNotBlockRebase(t *testing.T) {
+	a, b := setupTwoClonesWithBareRemote(t)
+	a.write(t, "notes.md", "v1\n")
+	if err := a.runner().CommitPaths([]string{"notes.md"}, "docs: notes"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.runner().Push(); err != nil {
+		t.Fatal(err)
+	}
+	b.sync(t)
+	b.write(t, "shared/extra.md", "from B\n")
+	b.sync(t)
+
+	a.write(t, managedFile, "# Local edit\n")
+	a.write(t, "notes.md", "unfinished\n")
+	a.sync(t)
+	if a.read(t, "notes.md") != "unfinished\n" {
+		t.Error("the unrelated edit must survive")
+	}
+	if strings.TrimSpace(a.read(t, "shared/extra.md")) != "from B" {
+		t.Error("the incoming file must be downloaded")
+	}
+}

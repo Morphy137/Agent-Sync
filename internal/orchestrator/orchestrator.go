@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -87,8 +88,12 @@ type Orchestrator struct {
 	ManagedRepoPaths []string
 }
 
-// isManagedRepoPath reports whether a repo-relative path belongs to a sync rule.
+// isManagedRepoPath reports whether Sync commits a repo-relative path: it belongs to a sync rule, or it
+// is a .gitignore file, which the app edits too.
 func (o *Orchestrator) isManagedRepoPath(repoPath string) bool {
+	if path.Base(repoPath) == gitops.GitignoreFileName {
+		return true
+	}
 	for _, managed := range o.ManagedRepoPaths {
 		trimmed := strings.TrimSuffix(managed, "/")
 		if repoPath == trimmed || strings.HasPrefix(repoPath, trimmed+"/") {
@@ -201,16 +206,13 @@ func (o *Orchestrator) planSync(cfg *config.Config, st *state.State, fetchOfflin
 
 	// 1. Check git status porcelain and incoming changed files if repository
 	if isRepo && runner != nil {
-		changes, err := runner.StatusPorcelain()
+		pending, err := runner.PendingPaths()
 		if err == nil {
-			for _, ch := range changes {
-				if ch.Path == ".gitignore" {
-					continue
-				}
-				if o.isManagedRepoPath(ch.Path) {
-					plan.CommitPreview = append(plan.CommitPreview, ch.Path)
+			for _, repoPath := range pending {
+				if o.isManagedRepoPath(repoPath) {
+					plan.CommitPreview = append(plan.CommitPreview, repoPath)
 				} else {
-					plan.DirtyOutside = append(plan.DirtyOutside, ch.Path)
+					plan.DirtyOutside = append(plan.DirtyOutside, repoPath)
 				}
 			}
 		}
@@ -265,11 +267,17 @@ func (o *Orchestrator) planSync(cfg *config.Config, st *state.State, fetchOfflin
 	return plan, nil
 }
 
-// ExecuteSync commits the pending edits inside rule-managed repository paths, pulls, and pushes,
-// under the Service lock. Rules are applied by the caller afterwards, on the freshly pulled content.
+// ExecuteSync fetches and runs ExecuteSyncAfterFetch.
 func (o *Orchestrator) ExecuteSync(cfg *config.Config, st *state.State, expectedFingerprint string, resolutions []ConflictResolution) (*SyncResult, error) {
-	// Step 1: Revalidate plan with fetch=true
-	plan, err := o.PlanSyncWithOptions(cfg, st, true)
+	return o.ExecuteSyncAfterFetch(cfg, st, FetchRemote(cfg.RootPath), expectedFingerprint, resolutions)
+}
+
+// ExecuteSyncAfterFetch commits the pending edits inside rule-managed repository paths, brings in the
+// commits already fetched with FetchRemote, and pushes, under the Service lock. Rules are applied by
+// the caller afterwards, on the freshly pulled content.
+func (o *Orchestrator) ExecuteSyncAfterFetch(cfg *config.Config, st *state.State, fetchErr error, expectedFingerprint string, resolutions []ConflictResolution) (*SyncResult, error) {
+	// Step 1: Revalidate the plan
+	plan, err := o.PlanSyncAfterFetch(cfg, st, fetchErr)
 	if err != nil {
 		return nil, err
 	}
@@ -363,12 +371,12 @@ func (o *Orchestrator) ExecuteSync(cfg *config.Config, st *state.State, expected
 	return result, nil
 }
 
-// pullBehind brings in the remote commits: a fast-forward when nothing is ahead, a rebase otherwise.
+// pullBehind brings in the fetched remote commits: a fast-forward when nothing is ahead, a rebase otherwise.
 func pullBehind(runner *gitops.GitRunner, ahead int) error {
 	if ahead == 0 {
-		return runner.PullFastForward()
+		return runner.FastForwardToUpstream()
 	}
-	return runner.PullRebase()
+	return runner.RebaseOntoUpstream()
 }
 
 // conflictDecisions checks that every conflict has a valid resolution and returns the sets of paths
