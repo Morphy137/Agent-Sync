@@ -133,6 +133,7 @@
   /* Both the destination line and its file rows use these tracks, so their columns line up. */
   .dest-head,
   .file-row {
+    position: relative;
     display: grid;
     align-items: center;
     column-gap: var(--card-zone-gap);
@@ -194,9 +195,8 @@
   .dest-state,
   .file-status {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .dest-note {
@@ -297,9 +297,14 @@
         var(--card-zone-icon);
     }
 
+    /* Hidden visually only: the status shape stays on screen and the text stays available to readers. */
     .dest-state,
     .file-status {
-      display: none;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
 
     .mode-badge {

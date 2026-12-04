@@ -83,9 +83,7 @@
   }
 
   .expand-attention {
-    position: absolute;
-    top: 2px;
-    right: 2px;
+    display: inline-flex;
     line-height: 0;
     pointer-events: none;
   }
