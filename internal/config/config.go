@@ -57,6 +57,8 @@ type Config struct {
 	Theme                string `json:"theme"`
 	// TutorialCompleted records that the first-run tutorial was finished or skipped.
 	TutorialCompleted bool `json:"tutorialCompleted"`
+	// AgentSetupCompleted is local to this machine's configuration.
+	AgentSetupCompleted bool `json:"agentSetupCompleted"`
 	// DisableUpdateCheck turns off the automatic check for new versions.
 	DisableUpdateCheck bool `json:"disableUpdateCheck"`
 	// AutoApplyUpdates writes pending changes of subscription rules during periodic checks.

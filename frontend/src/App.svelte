@@ -11,6 +11,7 @@
   import SyncPreviewModal from "./lib/components/SyncPreviewModal.svelte";
   import SettingsDrawer from "./lib/components/SettingsDrawer.svelte";
   import TutorialModal from "./lib/components/TutorialModal.svelte";
+  import AgentSetupModal from "./lib/components/AgentSetupModal.svelte";
   import { updateState } from "./lib/stores/updates.svelte";
   import NotificationCenter, {
     type AppNotification,
@@ -303,6 +304,27 @@
   />
 
   <TutorialModal open={appState.tutorialOpen} onfinish={() => appState.finishTutorial()} />
+
+  <AgentSetupModal
+    open={appState.agentSetupOpen && !appState.tutorialOpen && !appState.settingsDrawerOpen}
+    initialScan={appState.agentScan}
+    onclose={() => {
+      appState.closeAgentSetup();
+    }}
+    oncomplete={async () => {
+      try {
+        appState.config = await api.getConfig();
+        appState.afterRuleChange();
+      } catch (err) {
+        appState.showError(err);
+      }
+    }}
+    onreviewRules={() => {
+      if (appState.navigate("rules")) {
+        appState.closeAgentSetup();
+      }
+    }}
+  />
 
   <SettingsDrawer
     open={appState.settingsDrawerOpen}

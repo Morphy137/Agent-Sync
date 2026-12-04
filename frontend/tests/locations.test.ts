@@ -16,6 +16,7 @@ vi.mock("../src/lib/api", async (importOriginal) => ({
 }));
 
 import LocationsView from "../src/lib/views/LocationsView.svelte";
+import { appState } from "../src/lib/stores/appState.svelte";
 
 const sampleLocations = [
   {
@@ -51,6 +52,8 @@ describe("LocationsView.svelte", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setLocale("en");
+    appState.agentSetupOpen = false;
+    appState.agentScan = null;
     mockApi.listLocations.mockResolvedValue(sampleLocations);
   });
 
@@ -142,5 +145,20 @@ describe("LocationsView.svelte", () => {
     await waitFor(() =>
       expect(mockApi.openPath).toHaveBeenCalledWith("C:/config/recognizers.json")
     );
+  });
+
+  it("offers a fresh agent scan from Locations even after initial setup", async () => {
+    appState.agentScan = {
+      candidates: [],
+      completed: true,
+      cliFound: true,
+      cliPath: "C:/old/agentsync-cli.exe",
+    } as any;
+    const { getByRole, getByText } = render(LocationsView);
+    expect(getByText(/creates local sync rules linked to your locations/)).toBeDefined();
+    await fireEvent.click(getByRole("button", { name: "Scan agents" }));
+    expect(appState.agentSetupOpen).toBe(true);
+    expect(appState.agentScan).toBeNull();
+    expect(mockApi.saveLocation).not.toHaveBeenCalled();
   });
 });

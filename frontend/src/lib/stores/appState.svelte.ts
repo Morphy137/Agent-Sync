@@ -201,6 +201,33 @@ class AppState {
   addRemoteModalOpen = $state(false);
   gitIdentityModalOpen = $state(false);
   tutorialOpen = $state(false);
+  agentSetupOpen = $state(false);
+  agentScan = $state<service.AgentScanResult | null>(null);
+  private agentScanRequest = 0;
+
+  openAgentSetup() {
+    this.agentScanRequest++;
+    this.agentScan = null;
+    this.agentSetupOpen = true;
+  }
+
+  closeAgentSetup() {
+    this.agentScanRequest++;
+    this.agentSetupOpen = false;
+    this.agentScan = null;
+  }
+
+  /** Discovery runs on every launch; only unfinished setup opens the consent dialog. */
+  async scanAgentsAtStartup(request = ++this.agentScanRequest) {
+    try {
+      const scan = await api.scanAgents();
+      if (request !== this.agentScanRequest) return;
+      this.agentScan = scan;
+      if (!scan.completed) this.agentSetupOpen = true;
+    } catch (err) {
+      if (request === this.agentScanRequest) this.showError(err);
+    }
+  }
 
   addToast(type: "success" | "error" | "info", message: string) {
     const id = Math.random().toString(36).slice(2, 9);
@@ -259,6 +286,7 @@ class AppState {
   }
 
   async loadInitialData() {
+    const startupScanRequest = ++this.agentScanRequest;
     try {
       this.isChecking = true;
       const cfg = await api.getConfig();
@@ -277,6 +305,7 @@ class AppState {
         await this.refreshAll();
         if (!cfg.tutorialCompleted) this.tutorialOpen = true;
       }
+      void this.scanAgentsAtStartup(startupScanRequest);
     } catch (err) {
       this.showError(err);
     } finally {

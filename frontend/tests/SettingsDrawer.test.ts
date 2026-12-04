@@ -94,6 +94,17 @@ describe("SettingsDrawer.svelte", () => {
     expect(getByRole("button", { name: "Restore defaults" })).toBeDefined();
   });
 
+  it("can reopen agent setup from settings without installing integrations", async () => {
+    appState.agentSetupOpen = false;
+    appState.agentScan = { candidates: [], completed: true } as any;
+    const { getByRole, onclose } = renderDrawer();
+    await fireEvent.click(getByRole("button", { name: "Set up agents" }));
+    await waitFor(() => expect(appState.agentSetupOpen).toBe(true));
+    expect(appState.agentScan).toBeNull();
+    expect(onclose).toHaveBeenCalled();
+    appState.agentSetupOpen = false;
+  });
+
   it("saves language and theme right away and keeps them applied", async () => {
     const { getByText } = renderDrawer();
 

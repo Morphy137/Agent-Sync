@@ -1,7 +1,7 @@
 <script lang="ts">
   import ViewHeader from "../components/ViewHeader.svelte";
   import { untrack } from "svelte";
-  import { FolderOpen, Pencil, Trash2, FileCog } from "@lucide/svelte";
+  import { FolderOpen, Pencil, Trash2, FileCog, ScanSearch } from "@lucide/svelte";
   import type { service } from "../../../wailsjs/go/models";
   import { api } from "../api";
   import { appState } from "../stores/appState.svelte";
@@ -41,6 +41,10 @@
 
   function startAdd() {
     editing = { alias: "", path: "", locked: false };
+  }
+
+  function scanAgents() {
+    appState.openAgentSetup();
   }
 
   function startEdit(loc: service.LocationInfo) {
@@ -93,6 +97,20 @@
     primaryLabel={t("locations.add")}
     onprimary={startAdd}
   />
+
+  <section class="card integrations" aria-labelledby="agent-integrations-title">
+    <div class="row-title">
+      <ScanSearch size={16} aria-hidden="true" />
+      <h3 id="agent-integrations-title" class="card-title">{t("locations.agents_title")}</h3>
+    </div>
+    <p class="hint">{t("locations.agents_description")}</p>
+    <div>
+      <Button variant="secondary" size="sm" onclick={scanAgents}>
+        <ScanSearch size={16} aria-hidden="true" />
+        {t("locations.scan_agents")}
+      </Button>
+    </div>
+  </section>
 
   {#if loading}
     <div class="loading"><Spinner size="sm" /></div>
@@ -386,7 +404,8 @@
     color: var(--text-muted);
   }
 
-  .recognizers {
+  .recognizers,
+  .integrations {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);

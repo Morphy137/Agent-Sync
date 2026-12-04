@@ -4,6 +4,16 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 
 ## [Unreleased]
 
+### Added
+- On startup, discover agent configuration folders and choose where to install the AgentSync skill and MCP connection. Scan again from Locations or Settings at any time.
+- Manage selected AgentSync skill and MCP installations as local sync rules linked to this computer's locations.
+
+### Fixed
+- File comparisons no longer mark every line changed just because Windows and Unix line endings differ, and explain end-of-file newline changes.
+- Agent detection no longer identifies unrelated folders as Claude Code just because they contain settings or skills.
+- A delayed startup scan no longer reopens agent setup after you have opened and closed it manually.
+- Configuration writes preserve existing files when a temporary-file or rename operation fails.
+
 ## [0.0.10] - 2026-11-10
 
 ### Added

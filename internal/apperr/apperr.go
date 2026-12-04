@@ -56,6 +56,7 @@ const (
 	UpdateManualRequired = "update_manual_required"
 	StartupUnsupported   = "startup_unsupported"
 	StartupFailed        = "startup_failed"
+	AgentSetupFailed     = "agent_setup_failed"
 	Unknown              = "unknown"
 )
 

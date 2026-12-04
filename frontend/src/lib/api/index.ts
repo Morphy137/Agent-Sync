@@ -140,6 +140,12 @@ export const api = {
     AppBindings.SaveLocation(alias, path),
   removeLocation: (alias: string): Promise<config.Config> => AppBindings.RemoveLocation(alias),
 
+  // Explicit, per-computer agent setup. Discovery never installs integrations.
+  scanAgents: (): Promise<service.AgentScanResult> => AppBindings.ScanAgents(),
+  installAgentIntegrations: (request: service.AgentSetupRequest): Promise<service.AgentSetupResult> =>
+    AppBindings.InstallAgentIntegrations(request),
+  dismissAgentSetup: (): Promise<config.Config> => AppBindings.DismissAgentSetup(),
+
   // Subscriptions
   listSubscriptions: (): Promise<service.SubscriptionInfo[]> => AppBindings.ListSubscriptions(),
   addSubscription: (url: string, name: string): Promise<config.Subscription> =>
