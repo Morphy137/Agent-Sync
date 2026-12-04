@@ -267,11 +267,17 @@ func (o *Orchestrator) planSync(cfg *config.Config, st *state.State, fetchOfflin
 	return plan, nil
 }
 
-// ExecuteSync commits the pending edits inside rule-managed repository paths, pulls, and pushes,
-// under the Service lock. Rules are applied by the caller afterwards, on the freshly pulled content.
+// ExecuteSync fetches and runs ExecuteSyncAfterFetch.
 func (o *Orchestrator) ExecuteSync(cfg *config.Config, st *state.State, expectedFingerprint string, resolutions []ConflictResolution) (*SyncResult, error) {
-	// Step 1: Revalidate plan with fetch=true
-	plan, err := o.PlanSyncWithOptions(cfg, st, true)
+	return o.ExecuteSyncAfterFetch(cfg, st, FetchRemote(cfg.RootPath), expectedFingerprint, resolutions)
+}
+
+// ExecuteSyncAfterFetch commits the pending edits inside rule-managed repository paths, brings in the
+// commits already fetched with FetchRemote, and pushes, under the Service lock. Rules are applied by
+// the caller afterwards, on the freshly pulled content.
+func (o *Orchestrator) ExecuteSyncAfterFetch(cfg *config.Config, st *state.State, fetchErr error, expectedFingerprint string, resolutions []ConflictResolution) (*SyncResult, error) {
+	// Step 1: Revalidate the plan
+	plan, err := o.PlanSyncAfterFetch(cfg, st, fetchErr)
 	if err != nil {
 		return nil, err
 	}
@@ -365,12 +371,12 @@ func (o *Orchestrator) ExecuteSync(cfg *config.Config, st *state.State, expected
 	return result, nil
 }
 
-// pullBehind brings in the remote commits: a fast-forward when nothing is ahead, a rebase otherwise.
+// pullBehind brings in the fetched remote commits: a fast-forward when nothing is ahead, a rebase otherwise.
 func pullBehind(runner *gitops.GitRunner, ahead int) error {
 	if ahead == 0 {
-		return runner.PullFastForward()
+		return runner.FastForwardToUpstream()
 	}
-	return runner.PullRebase()
+	return runner.RebaseOntoUpstream()
 }
 
 // conflictDecisions checks that every conflict has a valid resolution and returns the sets of paths

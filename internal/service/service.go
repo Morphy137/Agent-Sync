@@ -272,15 +272,38 @@ func (s *Service) GetStatus() (*orchestrator.SyncPlan, error) {
 	return plan, nil
 }
 
-// PlanSync calculates the synchronization plan with remote fetch.
+// fetchRoot fetches the root repository under its own lock, without the service lock.
+func (s *Service) fetchRoot(rootPath string) error {
+	defer s.lockRepo(rootPath)()
+	return orchestrator.FetchRemote(rootPath)
+}
+
+// PlanSync calculates the synchronization plan with remote fetch. The fetch runs without the service
+// lock, so the app stays responsive while the network is slow.
 func (s *Service) PlanSync() (*orchestrator.SyncPlan, error) {
+	for {
+		rootPath := s.rootPath()
+		fetchErr := s.fetchRoot(rootPath)
+		plan, current, err := s.planFetchedRoot(rootPath, fetchErr)
+		if current {
+			return plan, err
+		}
+	}
+}
+
+// planFetchedRoot builds the plan of a root that was just fetched. It reports current=false when
+// another root was configured in the meantime.
+func (s *Service) planFetchedRoot(rootPath string, fetchErr error) (plan *orchestrator.SyncPlan, current bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if s.cfg.RootPath != rootPath {
+		return nil, false, nil
+	}
 	s.syncOrchestratorRulesLocked()
-	plan, err := s.orch.PlanSyncWithOptions(s.cfg, s.st, true)
+	plan, err = s.orch.PlanSyncAfterFetch(s.cfg, s.st, fetchErr)
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	s.annotatePlanLocked(&plan.RulesPending, &plan.RulesConflicts)
 	nowStr := config.FormatRFC3339(time.Now())
@@ -288,7 +311,7 @@ func (s *Service) PlanSync() (*orchestrator.SyncPlan, error) {
 	_ = s.st.Save()
 	plan.LastCheckAt = nowStr
 	s.emitPlanLocked(plan)
-	return plan, nil
+	return plan, true, nil
 }
 
 // CheckRemote performs a manual remote check (fetch + PlanSync) and emits the updated SyncPlan (H6, H7).
@@ -330,8 +353,8 @@ func (s *Service) TryBackgroundCheck() (*orchestrator.SyncPlan, bool) {
 	if !ok {
 		return nil, false
 	}
-	rootFetchErr := orchestrator.FetchRemote(rootPath)
-	subscriptionFetches := fetchSubscriptions(subs)
+	rootFetchErr := s.fetchRoot(rootPath)
+	subscriptionFetches := s.fetchSubscriptions(subs)
 
 	if !s.tryLockBriefly() {
 		return nil, false
@@ -364,13 +387,22 @@ func (s *Service) TryBackgroundCheck() (*orchestrator.SyncPlan, bool) {
 	return plan, true
 }
 
-// ExecuteSync performs the full synchronization operation under lock, verifying the plan fingerprint (H1, C5).
+// ExecuteSync performs the full synchronization operation, verifying the plan fingerprint (H1, C5).
+// The repository lock is held throughout; the service lock is taken after the fetch, and the plan is
+// checked again under it before anything is written.
 func (s *Service) ExecuteSync(fingerprint string, resolutions []orchestrator.ConflictResolution) (*orchestrator.SyncResult, error) {
+	rootPath := s.rootPath()
+	defer s.lockRepo(rootPath)()
+	fetchErr := orchestrator.FetchRemote(rootPath)
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.cfg.RootPath != rootPath {
+		return nil, apperr.New(apperr.PlanChanged)
+	}
 
 	s.syncOrchestratorRulesLocked()
-	res, err := s.orch.ExecuteSync(s.cfg, s.st, fingerprint, resolutions)
+	res, err := s.orch.ExecuteSyncAfterFetch(s.cfg, s.st, fetchErr, fingerprint, resolutions)
 	if err != nil {
 		return nil, err
 	}
@@ -405,8 +437,7 @@ func (s *Service) InitRepository() error {
 
 // AddRemote adds an origin remote to the git repository and sets upstream under lock.
 func (s *Service) AddRemote(url string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lockRootRepo()()
 
 	if s.cfg.RootPath == "" {
 		return apperr.New(apperr.RootNotFound)

@@ -114,6 +114,8 @@ func (s *Service) AddSubscription(url, name string) (*config.Subscription, error
 
 // RemoveSubscription deletes the clone and every local rule fed by it. Files already copied stay in place.
 func (s *Service) RemoveSubscription(id string) error {
+	// Wait for a running fetch, which keeps files of the clone open.
+	defer s.lockRepo(subscriptionsRoot(id))()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -162,13 +164,19 @@ func (s *Service) RemoveSubscription(id string) error {
 	return nil
 }
 
-func (s *Service) checkSubscriptionLocked(idx int) (subscriptions.UpdateInfo, error) {
-	info, err := subscriptions.Check(s.cfg.Subscriptions[idx])
-	if err != nil {
-		return info, err
+// subscription returns a configured subscription.
+func (s *Service) subscription(id string) (config.Subscription, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.subscriptionIndexLocked(id)
+	if idx < 0 {
+		return config.Subscription{}, subscriptionNotFound(id)
 	}
-	s.recordSubscriptionCheckLocked(idx, info)
-	return info, nil
+	return s.cfg.Subscriptions[idx], nil
+}
+
+func subscriptionNotFound(id string) error {
+	return apperr.New(apperr.SubscriptionNotFound).WithParam("subscription", id)
 }
 
 // recordSubscriptionCheckLocked stores the latest update status of a subscription and its check time.
@@ -179,30 +187,37 @@ func (s *Service) recordSubscriptionCheckLocked(idx int, info subscriptions.Upda
 }
 
 // CheckSubscription fetches the remote and reports incoming changes without touching any file.
+// The fetch runs without the service lock.
 func (s *Service) CheckSubscription(id string) (*subscriptions.UpdateInfo, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	idx := s.subscriptionIndexLocked(id)
-	if idx < 0 {
-		return nil, apperr.New(apperr.SubscriptionNotFound).WithParam("subscription", id)
-	}
-	info, err := s.checkSubscriptionLocked(idx)
+	sub, err := s.subscription(id)
 	if err != nil {
 		return nil, err
 	}
+	defer s.lockRepo(subscriptionsRoot(id))()
+	offline, err := subscriptions.FetchRemote(sub)
+	if err != nil {
+		return nil, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := s.subscriptionIndexLocked(id)
+	if idx < 0 {
+		return nil, subscriptionNotFound(id)
+	}
+	info, err := subscriptions.Inspect(s.cfg.Subscriptions[idx], offline)
+	if err != nil {
+		return nil, err
+	}
+	s.recordSubscriptionCheckLocked(idx, info)
 	return &info, nil
 }
 
-// updateSubscriptionLocked pulls the subscription and applies its rules (conflicts are left for the user).
-func (s *Service) updateSubscriptionLocked(idx int) (*SubscriptionUpdateResult, error) {
-	return s.applySubscriptionUpdateLocked(idx, subscriptions.Update)
-}
-
-// applySubscriptionUpdateLocked advances the clone with pull and applies the subscription's rules.
-func (s *Service) applySubscriptionUpdateLocked(idx int, pull func(config.Subscription) ([]string, error)) (*SubscriptionUpdateResult, error) {
+// applySubscriptionUpdateLocked advances the clone to the fetched commits and applies the
+// subscription's rules (conflicts are left for the user).
+func (s *Service) applySubscriptionUpdateLocked(idx int) (*SubscriptionUpdateResult, error) {
 	sub := s.cfg.Subscriptions[idx]
-	changed, err := pull(sub)
+	changed, err := subscriptions.UpdateFromFetched(sub)
 	if err != nil {
 		return nil, err
 	}
@@ -235,16 +250,29 @@ func (s *Service) applySubscriptionUpdateLocked(idx int, pull func(config.Subscr
 	return &SubscriptionUpdateResult{ChangedFiles: changed, Applied: applied}, nil
 }
 
-// UpdateSubscription downloads the latest remote content and applies the subscription's rules.
+// UpdateSubscription downloads the latest remote content, without holding the service lock, and
+// applies the subscription's rules.
 func (s *Service) UpdateSubscription(id string) (*SubscriptionUpdateResult, error) {
+	sub, err := s.subscription(id)
+	if err != nil {
+		return nil, err
+	}
+	defer s.lockRepo(subscriptionsRoot(id))()
+	offline, err := subscriptions.FetchRemote(sub)
+	if err != nil {
+		return nil, err
+	}
+	if offline {
+		return nil, apperr.New(apperr.GitNetwork)
+	}
+
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
 	idx := s.subscriptionIndexLocked(id)
 	if idx < 0 {
-		return nil, apperr.New(apperr.SubscriptionNotFound).WithParam("subscription", id)
+		return nil, subscriptionNotFound(id)
 	}
-	res, err := s.updateSubscriptionLocked(idx)
+	res, err := s.applySubscriptionUpdateLocked(idx)
 	if err != nil {
 		return nil, err
 	}
@@ -317,12 +345,14 @@ type subscriptionFetch struct {
 	err     error
 }
 
-// fetchSubscriptions fetches every subscription clone. It reads no Service state, so periodic
-// checks run it without the service lock and keep the app responsive while the network is slow.
-func fetchSubscriptions(subs []config.Subscription) map[string]subscriptionFetch {
+// fetchSubscriptions fetches every subscription clone under its own lock. Periodic checks run it
+// without the service lock and keep the app responsive while the network is slow.
+func (s *Service) fetchSubscriptions(subs []config.Subscription) map[string]subscriptionFetch {
 	fetched := make(map[string]subscriptionFetch, len(subs))
 	for _, sub := range subs {
+		unlock := s.lockRepo(subscriptionsRoot(sub.ID))
 		offline, err := subscriptions.FetchRemote(sub)
+		unlock()
 		fetched[sub.ID] = subscriptionFetch{offline: offline, err: err}
 	}
 	return fetched
@@ -347,7 +377,7 @@ func (s *Service) checkFetchedSubscriptionsLocked(fetched map[string]subscriptio
 		if info.Offline || info.Behind == 0 || !sub.AutoUpdate {
 			continue
 		}
-		result, err := s.applySubscriptionUpdateLocked(idx, subscriptions.UpdateFromFetched)
+		result, err := s.applySubscriptionUpdateLocked(idx)
 		if err == nil {
 			applied.add(sub.Name, result.Applied.Written+result.Applied.Deleted)
 		}
@@ -362,8 +392,7 @@ func (s *Service) checkFetchedSubscriptionsLocked(fetched map[string]subscriptio
 // ConnectRemote attaches the root folder to a remote repository without losing local files.
 // Local differences are left uncommitted so the user can review them before syncing.
 func (s *Service) ConnectRemote(url string) (*gitops.ConnectRemoteResult, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	defer s.lockRootRepo()()
 
 	if s.cfg.RootPath == "" {
 		return nil, apperr.New(apperr.RootNotFound)
