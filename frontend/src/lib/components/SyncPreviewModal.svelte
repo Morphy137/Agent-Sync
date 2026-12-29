@@ -3,6 +3,8 @@
   import { Check, CloudDownload, GitCompareArrows, Monitor } from "@lucide/svelte";
   import type { orchestrator } from "../../../wailsjs/go/models";
   import { t } from "../i18n";
+  import { formatDisplayPath } from "../formatPath";
+  import { appState } from "../stores/appState.svelte";
   import { fileNavigation, type Side } from "../diff/types";
   import Modal from "./Modal.svelte";
   import Button from "./Button.svelte";
@@ -139,7 +141,12 @@
                 aria-label={t("remote.changes.compare_choose_for", { path: conflict.path })}
                 onclick={() => showDiff(conflict.path)}
               >
-                <span class="file-path"><MiddleEllipsis text={conflict.path} /></span>
+                <span class="file-path"
+                  ><MiddleEllipsis
+                    text={formatDisplayPath(conflict.path, appState.config)}
+                    title={conflict.path}
+                  /></span
+                >
                 <span class="conflict-status" class:undecided={!decision} class:decided={Boolean(decision)}>
                   {#if decision}
                     <Check size={SMALL_ICON_SIZE} aria-hidden="true" />

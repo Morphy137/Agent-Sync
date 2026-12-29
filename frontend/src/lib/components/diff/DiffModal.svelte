@@ -1,5 +1,7 @@
 <script lang="ts">
   import { t } from "../../i18n";
+  import { formatDisplayPath } from "../../formatPath";
+  import { appState } from "../../stores/appState.svelte";
   import type { DiffFileNavigation, DiffMenuAction, FileDiff, Side } from "../../diff/types";
   import Modal from "../Modal.svelte";
   import Spinner from "../Spinner.svelte";
@@ -53,7 +55,9 @@
   <div class="diff-modal">
     {#if subtitle || (files && files.total > 1)}
       <div class="top">
-        <p class="subtitle">{subtitle}</p>
+        <p class="subtitle" title={subtitle}>
+          {formatDisplayPath(subtitle, appState.config)}
+        </p>
         {#if files && files.total > 1}<DiffFileNav {files} disabled={busy} />{/if}
       </div>
     {/if}

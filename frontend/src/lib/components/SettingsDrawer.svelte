@@ -19,6 +19,7 @@
   import HelpPopover, { type HelpCase } from "./HelpPopover.svelte";
   import { Star, ScrollText, GraduationCap } from "@lucide/svelte";
   import { api } from "../api";
+  import { formatDisplayPath } from "../formatPath";
   import { updateState } from "../stores/updates.svelte";
 
   interface Props {
@@ -583,7 +584,9 @@
           </span>
           {#if updateState.info?.dataDir}
             <span class="update-path" title={updateState.info.dataDir}>
-              {t("updates.data_dir", { path: updateState.info.dataDir })}
+              {t("updates.data_dir", {
+                path: formatDisplayPath(updateState.info.dataDir, appState.config),
+              })}
             </span>
           {/if}
         </div>

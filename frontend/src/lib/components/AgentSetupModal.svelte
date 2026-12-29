@@ -2,6 +2,8 @@
   import { onDestroy, untrack } from "svelte";
   import type { service } from "../../../wailsjs/go/models";
   import { api } from "../api";
+  import { formatDisplayPath } from "../formatPath";
+  import { appState } from "../stores/appState.svelte";
   import { describeError } from "../i18n/errors";
   import Modal from "./Modal.svelte";
   import Button from "./Button.svelte";
@@ -169,13 +171,23 @@
                 />
                 <span>{candidate.name}</span>
               </label>
-              <p class="path">{candidate.path}</p>
+              <p class="path" title={candidate.path}>
+                {formatDisplayPath(candidate.path, appState.config)}
+              </p>
               {#if candidate.configured}<p class="hint">{t("agent_setup.configured")}</p>{/if}
               {#if candidate.canInstallSkill}
-                <p class="path">{t("agent_setup.skill_target", { path: candidate.skillPath })}</p>
+                <p class="path" title={candidate.skillPath}>
+                  {t("agent_setup.skill_target", {
+                    path: formatDisplayPath(candidate.skillPath, appState.config),
+                  })}
+                </p>
               {:else}<p class="hint">{t("agent_setup.unsupported_skill")}</p>{/if}
               {#if candidate.canConnectMCP}
-                <p class="path">{t("agent_setup.mcp_target", { path: candidate.mcpPath })}</p>
+                <p class="path" title={candidate.mcpPath}>
+                  {t("agent_setup.mcp_target", {
+                    path: formatDisplayPath(candidate.mcpPath, appState.config),
+                  })}
+                </p>
               {:else}<p class="hint">{t("agent_setup.unsupported_mcp")}</p>{/if}
             </div>
           {/each}
@@ -194,8 +206,10 @@
         onchange={(checked) => (connectMCP = checked)}
       />
       {#if scan && !scan.cliFound}<p class="hint">{t("agent_setup.cli_missing")}</p>
-      {:else if scan?.cliPath}<p class="path">
-          {t("agent_setup.cli_path", { path: scan.cliPath })}
+      {:else if scan?.cliPath}<p class="path" title={scan.cliPath}>
+          {t("agent_setup.cli_path", {
+            path: formatDisplayPath(scan.cliPath, appState.config),
+          })}
         </p>{/if}
       <footer>
         <Button variant="ghost" disabled={loading || applying} onclick={skip}

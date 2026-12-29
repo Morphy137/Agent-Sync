@@ -6,6 +6,7 @@
   import type { service } from "../../../wailsjs/go/models";
   import { api } from "../api";
   import { appState } from "../stores/appState.svelte";
+  import { formatPath } from "../formatPath";
   import { t } from "../i18n";
   import Button from "../components/Button.svelte";
   import IconButton from "../components/IconButton.svelte";
@@ -22,6 +23,10 @@
 
   const mapped = $derived(locations.filter((l) => l.path));
   const unmapped = $derived(locations.filter((l) => !l.path));
+  const homePath = $derived(
+    locations.find((l) => l.alias === "home")?.path ??
+      appState.config?.locations?.find((l) => l.alias === "home")?.path
+  );
   const summary = $derived(
     unmapped.length > 0
       ? t(`locations.unmapped_count_${unmapped.length === 1 ? "one" : "other"}`, {
@@ -178,7 +183,7 @@
       {#each mapped as loc (loc.alias)}
         <li class="row">
           <span class="alias" title={loc.alias}>{loc.alias}</span>
-          <span class="path"><MiddleEllipsis text={loc.path} /></span>
+          <span class="path"><MiddleEllipsis text={formatPath(loc.path, { home: homePath })} title={loc.path} /></span>
           <div class="tags" title={tagLabels(loc).join(" · ")}>
             {#if loc.builtin}
               <span class="status-text status-muted">{t("locations.builtin")}</span>

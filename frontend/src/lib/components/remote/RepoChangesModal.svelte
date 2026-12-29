@@ -10,6 +10,7 @@
   import { api, parseError, type RepoDiffMode } from "../../api";
   import { fileNavigation } from "../../diff/types";
   import { t } from "../../i18n";
+  import { formatDisplayPath } from "../../formatPath";
   import { appState } from "../../stores/appState.svelte";
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
@@ -157,7 +158,7 @@
         aria-label={t("remote.changes.view_diff_for", { path })}
         onclick={() => viewer.show(path, mode)}
       >
-        <span class="file-path" title={path}>{path}</span>
+        <span class="file-path" title={path}>{formatDisplayPath(path, appState.config)}</span>
       </button>
       <div class="file-actions">
         <Button
@@ -249,7 +250,7 @@
                   aria-label={t("remote.changes.compare_choose_for", { path })}
                   onclick={() => viewer.show(path, mode)}
                 >
-                  <span class="file-path" title={path}>{path}</span>
+                  <span class="file-path" title={path}>{formatDisplayPath(path, appState.config)}</span>
                 </button>
                 <div class="file-actions">
                   <Button

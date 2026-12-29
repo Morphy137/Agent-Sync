@@ -4,6 +4,7 @@
   import { ArrowRight, FolderOpen, TriangleAlert } from "@lucide/svelte";
   import type { service } from "../../../../wailsjs/go/models";
   import { api } from "../../api";
+  import { formatDisplayPath } from "../../formatPath";
   import { t } from "../../i18n";
   import { appState } from "../../stores/appState.svelte";
   import Button from "../Button.svelte";
@@ -232,7 +233,9 @@
                   {/if}
                 </div>
                 {#if item.valid && dest.mapped}
-                  <code class="resolved" title={dest.targetPath}>{dest.targetPath}</code>
+                  <code class="resolved" title={dest.targetPath}>
+                    {formatDisplayPath(dest.targetPath, appState.config)}
+                  </code>
                   {#if dest.targetExists && !dest.applied}
                     <p class="note">
                       {keepsExistingFile(dest)
@@ -246,7 +249,7 @@
                     <span class="folder-hint">{folderHint(dest.location)}</span>
                     {#if folders[dest.location]}
                       <code class="resolved" title={folders[dest.location]}>
-                        {folders[dest.location]}
+                        {formatDisplayPath(folders[dest.location], appState.config)}
                       </code>
                     {/if}
                     <Button

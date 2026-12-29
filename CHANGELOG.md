@@ -16,6 +16,7 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 - Sync conflicts have a "View differences" button: compare both versions, keep one or combine them change by change before syncing.
 
 ### Changed
+- Paths across the app now display concisely relative to your sync folder or home (`~`), with the full path still available on hover.
 - Replaced long inline help text with compact `!` help buttons explaining each case.
 - Hid rule and category drag handles by default; right-click a rule or category and choose Edit to reorder them.
 - Rules, destinations, sources, and statuses now use clean text instead of colored dots or boxed pills. Only warnings, conflicts, and pending changes show status icons.

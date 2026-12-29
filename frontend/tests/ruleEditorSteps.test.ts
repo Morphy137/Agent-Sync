@@ -163,7 +163,9 @@ describe("rule editor steps", () => {
 
     await press(view, "Back");
     await press(view, "Back");
-    expect(view.getByText("shared/AGENTS.md")).toBeDefined();
+    const selectedBase = document.querySelector(".selection-base .middle-ellipsis");
+    expect(selectedBase?.getAttribute("title")).toBe("shared/AGENTS.md");
+    expect(selectedBase?.textContent).toBe("shared/AGENTS.md");
     await press(view, "Next");
     expect((view.getByLabelText("Destination path and name") as HTMLInputElement).value).toBe(
       "docs/MY.md"

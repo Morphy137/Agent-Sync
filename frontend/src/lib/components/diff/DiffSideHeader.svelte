@@ -1,6 +1,8 @@
 <script lang="ts">
   import { Check, Cloud, GitBranch, Monitor } from "@lucide/svelte";
   import { formatDate, t } from "../../i18n";
+  import { formatDisplayPath } from "../../formatPath";
+  import { appState } from "../../stores/appState.svelte";
   import {
     sideBadges,
     sideInfo,
@@ -60,7 +62,9 @@
     {/if}
   </div>
 
-  <span class="side-path"><MiddleEllipsis text={info.path} /></span>
+  <span class="side-path"
+    ><MiddleEllipsis text={formatDisplayPath(info.path, appState.config)} title={info.path} /></span
+  >
 
   <div class="side-meta">
     <span class="side-date">

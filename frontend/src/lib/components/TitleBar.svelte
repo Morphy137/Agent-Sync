@@ -26,6 +26,7 @@
     Quit,
   } from "../../../wailsjs/runtime/runtime";
   import { appState } from "../stores/appState.svelte";
+  import { formatRootPath } from "../formatPath";
   import { t } from "../i18n";
   import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
@@ -109,14 +110,9 @@
         : t("titlebar.sync_tooltip_local")
   );
 
-  // Middle truncation for root path chip
-  const rootTruncated = $derived.by(() => {
-    const p = appState.config?.rootPath || "";
-    if (p.length <= 36) return p;
-    const head = p.slice(0, 16);
-    const tail = p.slice(-17);
-    return `${head}…${tail}`;
-  });
+  const rootDisplay = $derived(
+    appState.config?.rootPath ? formatRootPath(appState.config.rootPath, appState.config) : ""
+  );
 </script>
 
 <svelte:window
@@ -143,7 +139,7 @@
         <Tooltip text={t("titlebar.change_root") + ": " + appState.config.rootPath}>
           <button type="button" class="root-chip" onclick={onchangeRoot}>
             <FolderOpen size={13} />
-            <span class="chip-label">{rootTruncated}</span>
+            <span class="chip-label">{rootDisplay}</span>
           </button>
         </Tooltip>
       </div>

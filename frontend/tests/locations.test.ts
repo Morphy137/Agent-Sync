@@ -96,7 +96,7 @@ describe("LocationsView.svelte", () => {
     expect(path.getAttribute("title")).toBe("C:/home");
     const claude = container.querySelectorAll("ul.card > li.row .middle-ellipsis")[1];
     expect(claude.getAttribute("title")).toBe("C:/home/.claude");
-    expect(claude.textContent).toBe("C:/home/.claude");
+    expect(claude.textContent).toBe("~/.claude");
     expect(claude.querySelector(".end")!.textContent).toBe("/.claude");
   });
 
