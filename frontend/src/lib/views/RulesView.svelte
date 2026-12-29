@@ -2,6 +2,7 @@
   import { warnSyncFailures } from "../syncFailures";
   import IconButton from "../components/IconButton.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
+  import type { HelpCase } from "../components/HelpPopover.svelte";
   import { onDestroy, untrack } from "svelte";
   import {
     ArrowUpDown,
@@ -538,6 +539,12 @@
   });
   const knownRules = $derived(ruleStatuses.map((s) => s.rule));
   const rootPath = $derived(appState.config?.rootPath ?? "");
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.rules.two_way_label"), description: t("help.rules.two_way_desc") },
+    { label: t("help.rules.one_way_label"), description: t("help.rules.one_way_desc") },
+    { label: t("help.rules.create_only_label"), description: t("help.rules.create_only_desc") },
+    { label: t("help.rules.conflict_label"), description: t("help.rules.conflict_desc") },
+  ]);
 
   $effect(() => {
     // Reload whenever the backend reports rule, location or subscription changes.
@@ -783,6 +790,9 @@
     title={t("rules.title")}
     titleId="rules-view-title"
     {summary}
+    helpTitle={t("help.rules.title")}
+    helpSummary={t("help.rules.summary")}
+    {helpItems}
     primaryLabel={t("rules.new_button")}
     onprimary={() => appState.openRuleEditor()}
   >

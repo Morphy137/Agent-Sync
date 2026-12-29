@@ -16,6 +16,8 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 - Sync conflicts have a "View differences" button: compare both versions, keep one or combine them change by change before syncing.
 
 ### Changed
+- Replaced long inline help text with compact `!` help buttons explaining each case.
+- Hid rule and category drag handles by default; right-click a rule or category and choose Edit to reorder them.
 - Rules, destinations, sources, and statuses now use clean text instead of colored dots or boxed pills. Only warnings, conflicts, and pending changes show status icons.
 - The top bar now shows your Git and cloud sync status directly, so you can set up Git, connect a remote, or review incoming and local changes without opening the notification bell.
 - Navigation tabs, intros, icons, and the settings panel are cleaner and flatter. Opening a dialog from Settings closes the drawer instead of stacking windows.
