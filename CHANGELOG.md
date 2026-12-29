@@ -4,6 +4,8 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 
 ## [Unreleased]
 
+## [0.0.11] - 2026-12-29
+
 ### Added
 - On startup, discover agent configuration folders and choose where to install the AgentSync skill and MCP connection. Scan again from Locations or Settings at any time.
 - Manage selected AgentSync skill and MCP installations as local sync rules linked to this computer's locations.
@@ -19,7 +21,7 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 - Paths across the app now display concisely relative to your sync folder or home (`~`), with the full path still available on hover.
 - Replaced long inline help text with compact `!` help buttons explaining each case.
 - Hid rule and category drag handles by default; right-click a rule or category and choose Edit to reorder them.
-- Rules, destinations, sources, and statuses now use clean text instead of colored dots or boxed pills. Only warnings, conflicts, and pending changes show status icons.
+- Rules, destinations, sources, and statuses now use clean text with plainer wording instead of colored dots or boxed pills. Only warnings, conflicts, and pending changes show status icons.
 - The top bar now shows your Git and cloud sync status directly, so you can set up Git, connect a remote, or review incoming and local changes without opening the notification bell.
 - Navigation tabs, intros, icons, and the settings panel are cleaner and flatter. Opening a dialog from Settings closes the drawer instead of stacking windows.
 - File comparisons clearly label which version is previous and which is new, highlight the side you chose, dim the unused side, and show the direction of changes in the review list.
@@ -32,7 +34,6 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 - "Stop syncing this file" is now in a menu and asks for confirmation.
 - After a sync, the app says how many files were synced and how many need review.
 - Repeated errors show again with a counter and the time.
-- Each rule status has its own symbol, not just a colored dot, and plainer wording.
 - "Check for changes" and "Sync rules" now have different icons.
 - Text is easier to read in every theme, and destructive confirmations use a red button.
 - Rule menus, tabs and form errors work better with the keyboard and screen readers.
