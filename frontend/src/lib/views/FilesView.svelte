@@ -10,7 +10,7 @@
     Eye,
     ArrowLeft,
     Home,
-    RefreshCw,
+    RotateCw,
     Braces,
     ChevronDown,
     ChevronUp,
@@ -350,7 +350,7 @@
             ><Home size={16} /></IconButton
           >
           <IconButton label={t("files.refresh")} onclick={refresh}
-            ><RefreshCw size={16} /></IconButton
+            ><RotateCw size={16} /></IconButton
           >
         </div>
         <h3 title={rootId ? `${rootName}/${directory}` : t("files.roots")}>
@@ -468,9 +468,12 @@
               readonly={readOnly || busy}
               aria-label={t("files.editor_label", { name: selected.name })}
               spellcheck="true"></textarea>{/if}
-        {:else}<p class="hint">
-            {t(rootId ? "files.select_file" : "files.select_repository")}
-          </p>{/if}
+        {:else}<div class="empty-editor">
+            <FolderOpen size={24} aria-hidden="true" />
+            <p class="hint">
+              {t(rootId ? "files.select_file" : "files.select_repository")}
+            </p>
+          </div>{/if}
       </div>
     </div>
   {/if}
@@ -560,7 +563,8 @@
     background: var(--surface-sunken);
   }
   nav button:focus-visible {
-    outline: 2px solid var(--ink);
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
   .editor-panel {
     display: flex;
@@ -645,8 +649,21 @@
     font-size: var(--text-sm);
     line-height: 1.6;
   }
-  .hint {
+  textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+  .empty-editor {
     margin: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+    text-align: center;
+  }
+  .hint {
+    margin: 0;
     text-align: center;
   }
   @media (max-width: 850px) {

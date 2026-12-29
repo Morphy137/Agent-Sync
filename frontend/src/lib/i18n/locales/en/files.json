@@ -1,8 +1,8 @@
 {
   "files": {
     "title": "Files",
-    "intro": "Browse and edit files in your repositories.",
-    "roots": "Repositories",
+    "intro": "Browse and edit the source files your rules sync.",
+    "roots": "Source folders",
     "back": "Back",
     "home": "All repositories",
     "refresh": "Refresh files",

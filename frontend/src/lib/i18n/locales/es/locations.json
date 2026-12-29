@@ -2,7 +2,9 @@
   "locations": {
     "title": "Ubicaciones",
     "summary": "{count} en este PC",
-    "intro": "Da un nombre a cada carpeta de este PC. Las reglas usan el nombre, así cada equipo puede tener su propia ruta.",
+    "intro": "Carpetas en este PC (agentes y herramientas) que las reglas pueden usar como destino.",
+    "unmapped_count_one": "1 sin configurar",
+    "unmapped_count_other": "{count} sin configurar",
     "add": "Añadir ubicación",
     "agents_title": "Integraciones de agentes",
     "agents_description": "Busca carpetas de agentes y elige dónde instalar la skill y el MCP de AgentSync. La instalación crea reglas locales vinculadas a tus ubicaciones; el escaneo no instala nada.",

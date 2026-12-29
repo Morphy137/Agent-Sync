@@ -1,16 +1,18 @@
 {
   "subscriptions": {
     "title": "Suscripciones",
-    "intro": "Suscríbete a repositorios compartidos y elige qué contenido usar.",
+    "intro": "Repositorios remotos externos de los que obtienes archivos compartidos.",
     "summary": "{count} suscripción(es)",
     "summary_updates": "{count} suscripción(es) · {updates} con actualizaciones",
     "summary_one": "{count} suscripción",
     "summary_other": "{count} suscripciones",
     "summary_updates_one": "{count} suscripción · {updates} con actualizaciones",
     "summary_updates_other": "{count} suscripciones · {updates} con actualizaciones",
+    "updates_available_one": "1 con actualizaciones",
+    "updates_available_other": "{count} con actualizaciones",
     "loading": "Cargando suscripciones...",
     "add_button": "Añadir suscripción",
-    "check_all": "Comprobar todas",
+    "check_all": "Buscar actualizaciones",
     "empty": {
       "title": "Usa configuraciones compartidas por otros",
       "description": "Añade la URL de un repositorio y elige qué contenido usar.",

@@ -3,7 +3,7 @@
   import IconButton from "../components/IconButton.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
   import { onDestroy, untrack } from "svelte";
-  import { ArrowLeftRight, ChevronRight, GripVertical, X } from "@lucide/svelte";
+  import { ChevronRight, GripVertical, Play, X } from "@lucide/svelte";
   import { rules, type rulesync } from "../../../wailsjs/go/models";
   import { api, parseError, type RuleScope } from "../api";
   import { appState } from "../stores/appState.svelte";
@@ -361,25 +361,29 @@
       })
       .filter((group) => group.statuses.length > 0);
   });
-  const baseSummary = $derived(
-    report
-      ? t(`rules.summary_${ruleStatuses.length === 1 ? "one" : "other"}`, {
-          rules: ruleStatuses.length,
-          pending: t(`rules.pending_${report.pending === 1 ? "one" : "other"}`, {
-            count: report.pending,
-          }),
-          conflicts: report.conflicts,
+  const summary = $derived.by(() => {
+    const parts: string[] = [];
+    if (report && report.pending > 0) {
+      parts.push(
+        t(`rules.pending_${report.pending === 1 ? "one" : "other"}`, {
+          count: report.pending,
         })
-      : undefined
-  );
-  const summary = $derived(
-    baseSummary && filtering
-      ? [
-          baseSummary,
-          t("rules.search.count", { shown: visibleStatuses.length, total: ruleStatuses.length }),
-        ].join(SUMMARY_SEPARATOR)
-      : baseSummary
-  );
+      );
+    }
+    if (report && report.conflicts > 0) {
+      parts.push(
+        t(`rules.summary_conflicts_${report.conflicts === 1 ? "one" : "other"}`, {
+          count: report.conflicts,
+        })
+      );
+    }
+    if (filtering) {
+      parts.push(
+        t("rules.search.count", { shown: visibleStatuses.length, total: ruleStatuses.length })
+      );
+    }
+    return parts.length > 0 ? parts.join(SUMMARY_SEPARATOR) : undefined;
+  });
   const knownRules = $derived(ruleStatuses.map((s) => s.rule));
   const rootPath = $derived(appState.config?.rootPath ?? "");
 
@@ -659,7 +663,7 @@
         disabled={syncing || ruleStatuses.length === 0}
         onclick={handleSync}
       >
-        <ArrowLeftRight size={16} class={syncing ? "spin" : ""} />
+        <Play size={16} class={syncing ? "spin" : ""} />
       </IconButton>
     {/snippet}
   </ViewHeader>
@@ -732,11 +736,6 @@
               >
               <Icon size={16} class="category-icon" aria-hidden="true" />
               <span class="category-name">{categoryLabel(group.category)}</span>
-              <span class="category-count"
-                >{t(`rules.categories.count_${group.statuses.length === 1 ? "one" : "other"}`, {
-                  count: group.statuses.length,
-                })}</span
-              >
               {#if group.attention}<span class="category-attention"
                   >{t("rules.categories.attention")}</span
                 >{/if}
@@ -895,23 +894,27 @@
     padding: var(--space-6) 0;
   }
 
-  .category-list,
-  .category {
+  .category-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-5);
     min-width: 0;
   }
 
-  .category,
-  :global(.rule-drag-preview) {
-    --category-tint: color-mix(in srgb, var(--category-color) 8%, transparent);
-  }
   .category {
-    padding: var(--space-2);
-    border-radius: var(--radius-lg);
-    background: var(--category-tint);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--hairline);
   }
+
+  .category:first-child {
+    padding-top: 0;
+    border-top: none;
+  }
+
   .drag-source {
     visibility: hidden;
   }
@@ -926,9 +929,7 @@
     opacity: 1;
     background-color: var(--canvas);
     border-radius: var(--radius-lg);
-  }
-  :global(.rule-drag-preview--rule) {
-    background-image: linear-gradient(var(--category-tint), var(--category-tint));
+    box-shadow: var(--elev-2);
   }
   :global(.rule-drag-preview > *) {
     box-sizing: border-box;
@@ -939,9 +940,9 @@
     display: flex;
     align-items: center;
     min-width: 0;
-    min-height: var(--card-zone-row);
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--category-color) 18%, var(--surface));
+    min-height: 36px;
+    border-radius: var(--radius-sm);
+    background: transparent;
   }
   .category-heading {
     flex: 1;
@@ -949,17 +950,18 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    min-height: var(--card-zone-row);
-    padding: 0 var(--space-3) 0 0;
+    min-height: 36px;
+    padding: 0 var(--space-2) 0 0;
     border: none;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink);
     cursor: pointer;
     text-align: left;
+    transition: background-color var(--motion-fast) var(--ease-out-expo);
   }
   .category-heading:hover {
-    background: color-mix(in srgb, var(--ink) 4%, transparent);
+    background: var(--surface-hover);
   }
   .category-heading:focus-visible,
   .drag-handle:focus-visible {
@@ -969,13 +971,14 @@
   .category-chevron {
     display: inline-flex;
     flex-shrink: 0;
-    transition: transform var(--duration-fast) var(--easing-out);
+    color: var(--text-muted);
+    transition: transform var(--motion-fast) var(--ease-out-expo);
   }
   .category-chevron.category-expanded {
     transform: rotate(90deg);
   }
   .category-heading :global(.category-icon) {
-    color: var(--category-color);
+    color: var(--text-muted);
     flex-shrink: 0;
   }
   .drag-handle {
@@ -1019,15 +1022,11 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .category-count {
-    color: var(--text-muted);
-    font-size: var(--text-xs);
-    white-space: nowrap;
-  }
   .category-attention {
     margin-left: auto;
     color: var(--dot-conflict);
     font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
   }
 
   .rules-grid {

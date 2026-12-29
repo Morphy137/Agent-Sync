@@ -23,11 +23,12 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Bell, Trash2, X } from "@lucide/svelte";
+  import { Bell, Trash2, TriangleAlert, X } from "@lucide/svelte";
   import { t } from "../../i18n";
   import Button from "../Button.svelte";
   import IconButton from "../IconButton.svelte";
   import { portal } from "../../actions/portal";
+  import { createPresence, MOTION_POPOVER_MS } from "../../motion/presence.svelte";
 
   interface Props {
     items: AppNotification[];
@@ -54,7 +55,16 @@
     // Over a dialog only the newest error is worth interrupting for.
     return dialogOpen ? open.findLast((item) => item.variant === "error") : open[0];
   });
+  let lastPopup = $state<AppNotification | undefined>();
+  const popupVisible = $derived(Boolean(popup && !panelOpen));
+  const popupPresence = createPresence(() => popupVisible, MOTION_POPOVER_MS);
+  const panelPresence = createPresence(() => panelOpen, MOTION_POPOVER_MS);
+  const displayedPopup = $derived(popup ?? lastPopup);
   const canClear = $derived(items.some((item) => item.dismissible));
+
+  $effect(() => {
+    if (popup && !panelOpen) lastPopup = popup;
+  });
 
   // Hide the popup after a few seconds (paused while the pointer is over it).
   $effect(() => {
@@ -117,8 +127,12 @@
 
 {#snippet notificationBody(item: AppNotification, inPopup: boolean)}
   <div class="item-head">
-    <span class="dot dot-{item.variant}" aria-hidden="true"></span>
-    <span class="item-title">{item.title}</span>
+    {#if item.variant === "warning" || item.variant === "error"}
+      <span class="variant-icon variant-{item.variant}" aria-hidden="true">
+        <TriangleAlert size={14} />
+      </span>
+    {/if}
+    <span class="item-title title-{item.variant}">{item.title}</span>
     {#if (item.count ?? 0) > 1}
       <span class="item-count">{t("notifications.repeated", { count: item.count ?? 0 })}</span>
     {/if}
@@ -167,8 +181,14 @@
     <span class="count" aria-hidden="true">{items.length}</span>
   {/if}
 
-  {#if panelOpen}
-    <div class="panel" role="dialog" aria-label={t("notifications.title")}>
+  {#if panelPresence.mounted}
+    <div
+      class="panel"
+      data-state={panelPresence.state}
+      role={panelPresence.open ? "dialog" : undefined}
+      aria-label={panelPresence.open ? t("notifications.title") : undefined}
+      aria-hidden={!panelPresence.open}
+    >
       <div class="panel-head">
         <div class="panel-title">{t("notifications.title")}</div>
         {#if canClear && onclear}
@@ -191,16 +211,18 @@
   {/if}
 </div>
 
-{#if popup && !panelOpen}
+{#if popupPresence.mounted && displayedPopup}
   <div
     class="popup"
     class:over-dialog={dialogOpen}
-    role={popup.variant === "error" ? "alert" : "status"}
+    data-state={popupPresence.state}
+    role={popupPresence.open ? (displayedPopup.variant === "error" ? "alert" : "status") : undefined}
+    aria-hidden={!popupPresence.open}
     use:portal
     onpointerenter={() => (hovered = true)}
     onpointerleave={() => (hovered = false)}
   >
-    {@render notificationBody(popup, true)}
+    {@render notificationBody(displayedPopup, true)}
   </div>
 {/if}
 
@@ -221,7 +243,7 @@
     border-radius: var(--radius-xs);
     background-color: var(--accent);
     color: var(--accent-contrast);
-    font-size: 10px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-semibold);
     line-height: 15px;
     text-align: center;
@@ -245,6 +267,20 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    transform-origin: top right;
+    transition:
+      opacity var(--motion-popover) var(--ease-out-expo),
+      transform var(--motion-popover) var(--ease-out-expo);
+  }
+
+  .panel[data-state="open"] {
+    animation: panelEnter var(--motion-popover) var(--ease-out-expo);
+  }
+
+  .panel[data-state="closing"] {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.98);
+    pointer-events: none;
   }
 
   .panel-head {
@@ -255,11 +291,9 @@
   }
 
   .panel-title {
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    color: var(--ink);
   }
 
   .panel-empty {
@@ -290,15 +324,36 @@
 
   .popup {
     position: fixed;
-    top: calc(var(--titlebar-height) + var(--space-3));
+    bottom: calc(var(--statusbar-height) + var(--space-4));
     right: var(--space-4);
     padding: var(--space-3) var(--space-4);
-    animation: popupEnter var(--duration-normal) var(--easing-out);
+    transition:
+      opacity var(--motion-popover) var(--ease-out-expo),
+      transform var(--motion-popover) var(--ease-out-expo);
+  }
+
+  .popup[data-state="open"]:not(.over-dialog) {
+    animation: popupEnter var(--motion-popover) var(--ease-out-expo);
+  }
+
+  .popup[data-state="closing"]:not(.over-dialog) {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    pointer-events: none;
+  }
+
+  :global(body:has(.toast-container .toast)) .popup:not(.over-dialog) {
+    transform: translate3d(0, -76px, 0);
+  }
+
+  :global(body:has(.toast-container .toast)) .popup[data-state="closing"]:not(.over-dialog) {
+    transform: translate3d(0, -68px, 0);
   }
 
   /* Above every dialog (tutorial is 200), in the gap over a dialog so its buttons stay free. */
   .popup.over-dialog {
     top: var(--space-1);
+    bottom: auto;
     left: 50%;
     right: auto;
     transform: translateX(-50%);
@@ -306,6 +361,11 @@
     padding: var(--space-2) var(--space-3);
     z-index: 300;
     animation: none;
+  }
+
+  .popup.over-dialog[data-state="closing"] {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .popup.over-dialog .item-head {
@@ -346,6 +406,27 @@
     color: var(--ink);
   }
 
+  .title-warning {
+    color: var(--warning);
+  }
+
+  .title-error {
+    color: var(--danger);
+  }
+
+  .variant-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .variant-warning {
+    color: var(--warning);
+  }
+
+  .variant-error {
+    color: var(--danger);
+  }
+
   .item-message {
     margin: var(--space-1) 0 0;
     font-size: var(--text-xs);
@@ -361,39 +442,33 @@
     margin-top: var(--space-3);
   }
 
-  .dot {
-    width: 8px;
-    height: 8px;
-    flex-shrink: 0;
-    border-radius: var(--radius-full);
-  }
-
-  .dot-info {
-    background-color: var(--dot-down);
-  }
-
-  .dot-error {
-    background-color: var(--dot-conflict);
-  }
-
-  .dot-warning {
-    background-color: var(--dot-up);
+  @keyframes panelEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -6px, 0) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
   }
 
   @keyframes popupEnter {
     from {
       opacity: 0;
-      transform: translateY(-6px);
+      transform: translate3d(0, 8px, 0);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translate3d(0, 0, 0);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .panel,
     .popup {
       animation: none;
+      transition: none;
     }
   }
 </style>

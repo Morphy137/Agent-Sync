@@ -9,23 +9,23 @@
     "steps": {
       "welcome": {
         "title": "Bienvenido a AgentSync",
-        "body": "Mantén archivos y carpetas sincronizados entre lugares y equipos."
+        "body": "Sincroniza tus archivos en local o con un repositorio remoto, y usa Reglas para definir adónde va cada archivo."
       },
       "rules": {
         "title": "Reglas",
-        "body": "Una regla copia un archivo o carpeta a varios lugares, cada uno con su nombre."
+        "body": "Define dónde se sincroniza cada archivo o carpeta de origen entre tus agentes y carpetas."
       },
       "locations": {
         "title": "Ubicaciones",
-        "body": "Nombra tus carpetas una vez por PC. Las reglas usan esos nombres."
+        "body": "Asigna las carpetas de este PC (agentes y herramientas) para que las reglas puedan usarlas en cada equipo."
       },
       "sync": {
         "title": "Sincronizar",
-        "body": "Aplica los cambios y, si hay un remoto configurado, los sube. Antes de sobrescribir archivos, se crea una copia de seguridad."
+        "body": "Aplica las reglas en local y sincroniza con tu remoto si está conectado. Antes de sobrescribir archivos se crea una copia."
       },
       "subscriptions": {
         "title": "Suscripciones",
-        "body": "Sigue repositorios compartidos y trae solo lo que necesites."
+        "body": "Sigue repositorios remotos externos e incorpora archivos compartidos en tus reglas."
       },
       "done": {
         "title": "Todo listo",

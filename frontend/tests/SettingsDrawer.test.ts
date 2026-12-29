@@ -277,7 +277,7 @@ describe("SettingsDrawer.svelte", () => {
   });
 
   describe("background options", () => {
-    const AUTO_APPLY = "Apply subscription updates automatically";
+    const AUTO_APPLY = "Auto-apply subscription updates";
     const CLOSE_TO_TRAY = "Keep running in the system tray";
     const START_WITH_WINDOWS = "Start with Windows";
 
