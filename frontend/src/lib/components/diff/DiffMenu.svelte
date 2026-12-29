@@ -2,6 +2,7 @@
   import { Ellipsis } from "@lucide/svelte";
   import { tick } from "svelte";
   import { t } from "../../i18n";
+  import { createPresence, MOTION_POPOVER_MS } from "../../motion/presence.svelte";
   import type { DiffMenuAction } from "../../diff/types";
   import Button from "../Button.svelte";
   import IconButton from "../IconButton.svelte";
@@ -17,6 +18,8 @@
   let confirming = $state<DiffMenuAction | null>(null);
   let root: HTMLElement;
   let panel = $state<HTMLElement>();
+
+  const presence = createPresence(() => open, MOTION_POPOVER_MS);
 
   async function focusPanel() {
     await tick();
@@ -67,8 +70,16 @@
   <IconButton label={t("diff.more_options")} ariaExpanded={open} {disabled} onclick={toggle}>
     <Ellipsis size={16} />
   </IconButton>
-  {#if open}
-    <div class="panel" role="group" aria-label={t("diff.more_options")} bind:this={panel}>
+  {#if presence.mounted}
+    <div
+      class="panel"
+      data-state={presence.state}
+      role="group"
+      aria-label={t("diff.more_options")}
+      aria-hidden={presence.state === "closing" ? "true" : undefined}
+      inert={presence.state === "closing" ? true : undefined}
+      bind:this={panel}
+    >
       {#if confirming}
         <p class="text" role="alert">{confirming.confirmText}</p>
         <div class="buttons">
@@ -101,9 +112,39 @@
     width: max-content;
     max-width: 340px;
     padding: var(--space-2);
+    border: 1px solid var(--border);
     border-radius: var(--radius-md);
     background-color: var(--surface);
     box-shadow: var(--elev-3);
+    transform-origin: bottom left;
+    animation: menu-in var(--motion-popover) var(--ease-out-expo) both;
+  }
+
+  .panel[data-state="closing"] {
+    pointer-events: none;
+    animation: menu-out var(--motion-popover) var(--ease-exit) both;
+  }
+
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes menu-out {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
   }
 
   .text {
@@ -118,5 +159,12 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .panel,
+    .panel[data-state="closing"] {
+      animation: none;
+    }
   }
 </style>

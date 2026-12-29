@@ -42,6 +42,7 @@
 
   .count {
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
     white-space: nowrap;
   }

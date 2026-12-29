@@ -65,18 +65,37 @@
     border: none;
     border-block: 1px dashed var(--border);
     background-color: var(--surface-hover);
-    color: var(--ink);
+    color: var(--text-muted);
     font-family: var(--font-sans);
     font-size: var(--text-xs);
     cursor: pointer;
+    transition:
+      background-color var(--motion-fast) var(--ease-out-expo),
+      color var(--motion-fast) var(--ease-out-expo),
+      transform var(--motion-fast) var(--ease-out-expo);
   }
 
   .expand:hover {
-    text-decoration: underline;
+    color: var(--ink);
+    background-color: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  }
+
+  .expand:active {
+    transform: scale(0.99);
   }
 
   .expand:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .expand {
+      transition: none;
+    }
+
+    .expand:active {
+      transform: none;
+    }
   }
 </style>

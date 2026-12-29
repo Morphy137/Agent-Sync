@@ -1,10 +1,14 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
+    Cloud,
     CloudDownload,
-    Eye,
-    GitCommitHorizontal,
+    GitBranch,
+    GitCompareArrows,
+    Monitor,
+    RotateCcw,
     TriangleAlert,
+    Upload,
   } from "@lucide/svelte";
   import { api, parseError, type RepoDiffMode } from "../../api";
   import { fileNavigation } from "../../diff/types";
@@ -24,12 +28,15 @@
     onsync?: () => void;
   }
 
+  const GROUP_ICON_SIZE = 15;
+  const ACTION_ICON_SIZE = 14;
+  const LEGEND_ICON_SIZE = 13;
+  const REPO_ROOT_ID = "repo";
+  const PLAN_CHANGED = "plan_changed";
+
   let { open, onclose, onsync }: Props = $props();
 
   const viewer = new RepoDiffViewer();
-
-  const REPO_ROOT_ID = "repo";
-  const PLAN_CHANGED = "plan_changed";
 
   let savingMerge = $state(false);
   let pendingDiscard = $state<string | null>(null);
@@ -57,7 +64,8 @@
     });
   });
 
-  const listOf = (path: string) => [localChanges, outsideChanges].find((l) => l.includes(path));
+  const listOf = (path: string) =>
+    [conflicts.map((c) => c.path), localChanges, outsideChanges].find((l) => l.includes(path));
   /** Only the user's own edits can be decided here; incoming changes and conflicts are for Sync. */
   const decidable = $derived(viewer.mode === "working" && discardablePaths.has(viewer.path));
   const diffFiles = $derived.by(() => {
@@ -66,7 +74,11 @@
       viewer.show(path, viewer.mode)
     );
   });
+  const diffTitle = $derived(
+    viewer.mode === "conflict" ? t("remote.diff.conflict_title") : diffModeTitle(viewer.mode)
+  );
   const diffNote = $derived.by(() => {
+    if (viewer.mode === "conflict") return t("remote.diff.conflict_note");
     if (!decidable) return undefined;
     return localChanges.includes(viewer.path)
       ? t("remote.changes.note_upload")
@@ -135,15 +147,21 @@
 {#snippet fileRow(path: string, mode: RepoDiffMode, discardable: boolean)}
   <li class="file-row">
     <div class="file-line">
-      <span class="file-path" title={path}>{path}</span>
+      <button
+        type="button"
+        class="file-trigger"
+        aria-label={t("remote.changes.view_diff_for", { path })}
+        onclick={() => viewer.show(path, mode)}
+      >
+        <span class="file-path" title={path}>{path}</span>
+      </button>
       <div class="file-actions">
         <Button
           size="sm"
           variant="ghost"
-          ariaLabel={t("remote.changes.view_diff_for", { path })}
           onclick={() => viewer.show(path, mode)}
         >
-          <Eye size={14} />
+          <GitCompareArrows size={ACTION_ICON_SIZE} />
           <span>{t("remote.changes.view_diff")}</span>
         </Button>
         {#if discardable}
@@ -153,7 +171,8 @@
             ariaLabel={t("remote.changes.take_repo_for", { path })}
             onclick={() => (pendingDiscard = path)}
           >
-            {t("remote.changes.take_repo")}
+            <RotateCcw size={ACTION_ICON_SIZE} />
+            <span>{t("remote.changes.take_repo")}</span>
           </Button>
         {/if}
       </div>
@@ -171,7 +190,7 @@
           </Button>
           <Button
             size="sm"
-            variant="primary"
+            variant="danger"
             loading={discardingPath === path}
             onclick={() => confirmDiscard(path)}
           >
@@ -185,22 +204,22 @@
 
 <Modal open={open && !viewer.open} title={t("remote.changes.title")} {onclose}>
   <div class="review">
-    <div class="legend">
-      <p class="legend-title">{t("remote.changes.legend_title")}</p>
-      <dl class="legend-list">
-        <div>
-          <dt>{t("diff.roles.repository")}</dt>
-          <dd>{t("remote.changes.legend_repository")}</dd>
-        </div>
-        <div>
-          <dt>{t("diff.roles.this_pc")}</dt>
-          <dd>{t("remote.changes.legend_local")}</dd>
-        </div>
-        <div>
-          <dt>{t("diff.roles.server")}</dt>
-          <dd>{t("remote.changes.legend_remote")}</dd>
-        </div>
-      </dl>
+    <div class="legend" aria-label={t("remote.changes.legend_title")}>
+      <div class="legend-item" title={t("remote.changes.legend_local")}>
+        <Monitor size={LEGEND_ICON_SIZE} aria-hidden="true" />
+        <span class="legend-name">{t("diff.roles.this_pc")}</span>
+        <span class="legend-desc">{t("remote.changes.legend_local")}</span>
+      </div>
+      <div class="legend-item" title={t("remote.changes.legend_repository")}>
+        <GitBranch size={LEGEND_ICON_SIZE} aria-hidden="true" />
+        <span class="legend-name">{t("diff.roles.repository")}</span>
+        <span class="legend-desc">{t("remote.changes.legend_repository")}</span>
+      </div>
+      <div class="legend-item" title={t("remote.changes.legend_remote")}>
+        <Cloud size={LEGEND_ICON_SIZE} aria-hidden="true" />
+        <span class="legend-name">{t("diff.roles.server")}</span>
+        <span class="legend-desc">{t("remote.changes.legend_remote")}</span>
+      </div>
     </div>
 
     {#if isEmpty}
@@ -210,8 +229,9 @@
     {#if hasIncoming}
       <section class="group" aria-labelledby="review-incoming">
         <header class="group-header">
-          <span class="group-icon dot-down"><CloudDownload size={15} /></span>
+          <span class="group-icon tone-down"><CloudDownload size={GROUP_ICON_SIZE} /></span>
           <h3 id="review-incoming" class="group-title">{t("remote.changes.incoming_title")}</h3>
+          <span class="group-dir tone-down">{t("remote.changes.dir_incoming")}</span>
         </header>
         <p class="group-hint">
           {t(`remote.changes.incoming_behind_${behind === 1 ? "one" : "other"}`, { count: behind })}
@@ -222,38 +242,33 @@
     {#if conflicts.length > 0}
       <section class="group" aria-labelledby="review-conflicts">
         <header class="group-header">
-          <span class="group-icon dot-conflict"><TriangleAlert size={15} /></span>
-          <h3 id="review-conflicts" class="group-title">
-            {t("remote.changes.conflicts_title", { count: conflicts.length })}
-          </h3>
+          <span class="group-icon tone-danger"><GitCompareArrows size={GROUP_ICON_SIZE} /></span>
+          <h3 id="review-conflicts" class="group-title">{t("remote.changes.conflicts_title")}</h3>
+          <span class="group-dir tone-danger">{t("remote.changes.dir_conflict")}</span>
         </header>
         <p class="group-hint">{t("remote.changes.conflicts_hint")}</p>
         <ul class="file-list">
           {#each conflicts as conflict (conflict.path)}
             {@const path = conflict.path}
+            {@const mode = behind > 0 ? "conflict" : "working"}
             <li class="file-row">
               <div class="file-line">
-                <span class="file-path" title={path}>{path}</span>
+                <button
+                  type="button"
+                  class="file-trigger"
+                  aria-label={t("remote.changes.compare_choose_for", { path })}
+                  onclick={() => viewer.show(path, mode)}
+                >
+                  <span class="file-path" title={path}>{path}</span>
+                </button>
                 <div class="file-actions">
-                  {#if behind > 0}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      ariaLabel={t("remote.changes.view_remote_for", { path })}
-                      onclick={() => viewer.show(path, "incoming")}
-                    >
-                      <Eye size={14} />
-                      <span>{t("remote.changes.view_remote")}</span>
-                    </Button>
-                  {/if}
                   <Button
                     size="sm"
-                    variant="ghost"
-                    ariaLabel={t("remote.changes.view_mine_for", { path })}
-                    onclick={() => viewer.show(path, "working")}
+                    variant="secondary"
+                    onclick={() => viewer.show(path, mode)}
                   >
-                    <Eye size={14} />
-                    <span>{t("remote.changes.view_mine")}</span>
+                    <GitCompareArrows size={ACTION_ICON_SIZE} />
+                    <span>{t("remote.changes.compare_choose")}</span>
                   </Button>
                 </div>
               </div>
@@ -266,10 +281,9 @@
     {#if localChanges.length > 0}
       <section class="group" aria-labelledby="review-local">
         <header class="group-header">
-          <span class="group-icon dot-up"><GitCommitHorizontal size={15} /></span>
-          <h3 id="review-local" class="group-title">
-            {t("remote.changes.local_title", { count: localChanges.length })}
-          </h3>
+          <span class="group-icon tone-up"><Upload size={GROUP_ICON_SIZE} /></span>
+          <h3 id="review-local" class="group-title">{t("remote.changes.local_title")}</h3>
+          <span class="group-dir tone-up">{t("remote.changes.dir_local")}</span>
         </header>
         <p class="group-hint">{t("remote.changes.local_hint")}</p>
         <ul class="file-list">
@@ -283,10 +297,9 @@
     {#if outsideChanges.length > 0}
       <section class="group" aria-labelledby="review-outside">
         <header class="group-header">
-          <span class="group-icon dot-idle"><TriangleAlert size={15} /></span>
-          <h3 id="review-outside" class="group-title">
-            {t("remote.changes.outside_title", { count: outsideChanges.length })}
-          </h3>
+          <span class="group-icon tone-muted"><TriangleAlert size={GROUP_ICON_SIZE} /></span>
+          <h3 id="review-outside" class="group-title">{t("remote.changes.outside_title")}</h3>
+          <span class="group-dir tone-muted">{t("remote.changes.dir_outside")}</span>
         </header>
         <p class="group-hint">{t("remote.changes.outside_hint")}</p>
         <ul class="file-list">
@@ -308,7 +321,7 @@
 
 <DiffModal
   open={open && viewer.open}
-  title={diffModeTitle(viewer.mode)}
+  title={diffTitle}
   subtitle={viewer.path}
   diff={viewer.diff}
   loading={viewer.loading}
@@ -331,45 +344,38 @@
   }
 
   .legend {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--surface-sunken);
-    box-shadow: var(--sunken);
-    border-radius: var(--radius-md);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: var(--space-2) var(--space-4);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--hairline);
   }
 
-  .legend-title {
-    margin: 0;
+  .legend-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: 1px;
     font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+
+  .legend-item :global(svg) {
+    grid-row: 1 / 3;
+    align-self: start;
+    margin-top: 2px;
+    color: var(--text-muted);
+  }
+
+  .legend-name {
     font-weight: var(--weight-semibold);
     color: var(--ink);
   }
 
-  .legend-list {
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .legend-list div {
-    display: flex;
-    gap: var(--space-2);
-    font-size: var(--text-xs);
-    line-height: 1.5;
-  }
-
-  .legend-list dt {
-    flex-shrink: 0;
-    min-width: 84px;
-    font-weight: var(--weight-medium);
-    color: var(--ink);
-  }
-
-  .legend-list dd {
-    margin: 0;
+  .legend-desc {
+    line-height: 1.4;
     color: var(--text-muted);
   }
 
@@ -390,26 +396,35 @@
   .group-header {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
   }
 
   .group-icon {
     display: inline-flex;
+    flex-shrink: 0;
   }
 
-  .dot-down {
+  .group-dir {
+    margin-left: auto;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    white-space: nowrap;
+  }
+
+  .tone-down {
     color: var(--dot-down);
   }
 
-  .dot-up {
-    color: var(--dot-up);
+  .tone-up {
+    color: var(--warning);
   }
 
-  .dot-conflict {
-    color: var(--dot-conflict);
+  .tone-danger {
+    color: var(--danger);
   }
 
-  .dot-idle {
+  .tone-muted {
     color: var(--text-muted);
   }
 
@@ -430,24 +445,28 @@
   .file-list {
     list-style: none;
     margin: 0;
-    padding: var(--space-1) var(--space-3);
+    padding: var(--space-1);
     background-color: var(--surface-sunken);
-    box-shadow: var(--sunken);
     border-radius: var(--radius-md);
     max-height: 260px;
     overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 
   .file-row {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding: var(--space-1) 0;
-    border-bottom: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    transition: background-color var(--motion-fast) var(--ease-out-expo);
   }
 
-  .file-row:last-child {
-    border-bottom: none;
+  .file-row + .file-row {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .file-row:hover {
+    background-color: var(--surface-hover);
   }
 
   .file-line {
@@ -455,11 +474,34 @@
     align-items: center;
     flex-wrap: wrap;
     gap: var(--space-2);
-    min-height: 32px;
+    min-height: 36px;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .file-trigger {
+    flex: 1 1 200px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding: var(--space-1) 0;
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: transform var(--motion-fast) var(--ease-out-expo);
+  }
+
+  .file-trigger:active {
+    transform: scale(0.99);
+  }
+
+  .file-trigger:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 
   .file-path {
-    flex: 1 1 200px;
     min-width: 0;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -483,10 +525,10 @@
     flex-wrap: wrap;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-3);
-    margin-bottom: var(--space-1);
+    margin: 0 var(--space-2) var(--space-2);
+    border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background-color: var(--surface);
-    box-shadow: var(--elev-1);
   }
 
   .confirm-text {
@@ -507,5 +549,16 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-3);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .file-row,
+    .file-trigger {
+      transition: none;
+    }
+
+    .file-trigger:active {
+      transform: none;
+    }
   }
 </style>

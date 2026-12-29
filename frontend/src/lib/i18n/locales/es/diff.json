@@ -90,8 +90,45 @@
       "use": "Usar la versión {owner}",
       "chosen": "Elegida"
     },
+    "temporal": {
+      "new": "Nuevo",
+      "previous": "Anterior",
+      "newer": "Más reciente",
+      "older": "Anterior",
+      "current": "Actual",
+      "incoming": "Entrante",
+      "other": "Otra",
+      "deleted": "Eliminado",
+      "missing": "No existe",
+      "chosen": "Elegida",
+      "discarded": "Se descarta"
+    },
+    "temporal_hint": {
+      "new": "Cambió desde la última sincronización",
+      "previous": "Versión anterior sin cambios",
+      "newer": "Fecha de modificación más reciente",
+      "older": "Fecha de modificación anterior",
+      "current": "Versión que está aquí ahora",
+      "incoming": "Versión del otro lado",
+      "other": "Versión con la que se compara",
+      "deleted": "Se eliminó desde la última sincronización",
+      "missing": "No existe ningún archivo aquí"
+    },
+    "decision_state": {
+      "keeping_previous": "Se conservará la versión anterior",
+      "keeping_new": "Se conservará la versión nueva",
+      "applying_new": "Se aplicará la versión nueva",
+      "applying_previous": "Se aplicará la versión anterior",
+      "keeping_current": "Se conservará la versión actual",
+      "applying_other": "Se aplicará la versión elegida",
+      "merging": "Se usará una versión combinada"
+    },
     "block": {
       "use_this": "Usar esta",
+      "use_previous": "Usar anterior",
+      "use_new": "Usar nuevo",
+      "use_current": "Usar actual",
+      "use_incoming": "Usar entrante",
       "use_named": "Usar {name}",
       "label": "Usar la versión {owner} en el cambio {position}",
       "keeps": "{title}, se queda la versión {owner}"

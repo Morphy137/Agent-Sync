@@ -2,7 +2,7 @@
   import { t } from "../../i18n";
   import { chunkRows, type ChangeSegment } from "../../diff/blocks";
   import { splitRows, unifiedRows } from "../../diff/rows";
-  import { inSentence, shortName } from "../../diff/sides";
+  import { blockPickLabel, inSentence, shortName } from "../../diff/sides";
   import type { FileDiff, Side } from "../../diff/types";
   import DiffLine from "./DiffLine.svelte";
   import DiffPickButton from "./DiffPickButton.svelte";
@@ -46,6 +46,7 @@
       label={visible}
       ariaLabel={pickLabel(side)}
       pressed={kept === side}
+      dimmed={kept !== undefined && kept !== side}
       {disabled}
       onclick={() => onpick(side)}
     />
@@ -79,11 +80,13 @@
     {/each}
   {:else}
     <div class="bar split">
-      <span class="cell">
+      <span class="cell" class:chosen={kept === "left"} class:discarded={kept === "right"}>
         <span class="title">{title}</span>
-        {@render pick("left", t("diff.block.use_this"))}
+        {@render pick("left", blockPickLabel(diff, "left"))}
       </span>
-      <span class="cell">{@render pick("right", t("diff.block.use_this"))}</span>
+      <span class="cell" class:chosen={kept === "right"} class:discarded={kept === "left"}>
+        {@render pick("right", blockPickLabel(diff, "right"))}
+      </span>
     </div>
     {#each chunkRows(splitRows(segment), CHUNK_ROWS) as chunk, chunkIndex (chunkIndex)}
       <div class="chunk" style="--rows: {chunk.length}">
@@ -129,6 +132,17 @@
     gap: var(--space-2);
     min-width: 0;
     padding: var(--space-1) var(--space-3);
+    transition:
+      background-color var(--motion-fast) var(--ease-out-expo),
+      opacity var(--motion-fast) var(--ease-out-expo);
+  }
+
+  .cell.chosen {
+    background-color: color-mix(in oklab, var(--dot-ok) 8%, var(--surface));
+  }
+
+  .cell.discarded {
+    opacity: 0.7;
   }
 
   .cell + .cell {
@@ -139,6 +153,7 @@
     margin-right: auto;
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
     color: var(--ink);
     white-space: nowrap;
   }
@@ -152,5 +167,11 @@
   .chunk {
     content-visibility: auto;
     contain-intrinsic-size: auto none auto calc(var(--rows) * var(--diff-row));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cell {
+      transition: none;
+    }
   }
 </style>

@@ -1,9 +1,24 @@
 import { t } from "../i18n";
-import type { DiffSide, FileDiff, Side } from "./types";
+import type { Choice, DiffSide, FileDiff, Side } from "./types";
 
 const HOME_ALIAS = "home";
 const THIS_PC = "this_pc";
 const MAX_INLINE_NAME = 28;
+const REPO_ROLE = "repository";
+const SERVER_ROLE = "server";
+
+export type TemporalRole =
+  | "new"
+  | "previous"
+  | "newer"
+  | "older"
+  | "current"
+  | "incoming"
+  | "other"
+  | "deleted"
+  | "missing";
+
+export type TemporalTone = "ok" | "info" | "danger" | "muted";
 
 export function otherSide(side: Side): Side {
   return side === "left" ? "right" : "left";
@@ -79,6 +94,80 @@ export interface SideBadge {
 
 /** Gap under which two dates say nothing about which version is newer. */
 const SAME_DATE_MS = 2000;
+
+/**
+ * Honest temporal role of a column derived strictly from sync state and real timestamps.
+ * Never claims a side is "New" when both sides changed or sync history is unknown.
+ */
+export function sideTemporalRole(diff: FileDiff, side: Side): TemporalRole {
+  const info = sideInfo(diff, side);
+  const other = sideInfo(diff, otherSide(side));
+  const changedHere = diff.changed === side || diff.changed === "both";
+  if (!info.exists) return changedHere ? "deleted" : "missing";
+  if (diff.changed === side) return "new";
+  if (diff.changed === otherSide(side)) return "previous";
+  if (other.exists) {
+    const gap = Date.parse(info.modTime) - Date.parse(other.modTime);
+    if (Number.isFinite(gap)) {
+      if (gap > SAME_DATE_MS) return "newer";
+      if (gap < -SAME_DATE_MS) return "older";
+    }
+  }
+  if (side === "left") return "current";
+  return info.role === REPO_ROLE || info.role === SERVER_ROLE ? "incoming" : "other";
+}
+
+export function temporalTone(role: TemporalRole): TemporalTone {
+  switch (role) {
+    case "new":
+      return "ok";
+    case "newer":
+    case "incoming":
+      return "info";
+    case "deleted":
+    case "missing":
+      return "danger";
+    default:
+      return "muted";
+  }
+}
+
+/** Concise block-level pick label tailored to whether the side is previous, new, current or incoming. */
+export function blockPickLabel(diff: FileDiff, side: Side): string {
+  switch (sideTemporalRole(diff, side)) {
+    case "previous":
+    case "older":
+      return t("diff.block.use_previous");
+    case "new":
+    case "newer":
+      return t("diff.block.use_new");
+    case "current":
+      return t("diff.block.use_current");
+    case "incoming":
+      return t("diff.block.use_incoming");
+    default:
+      return t("diff.block.use_this");
+  }
+}
+
+/** Short plain-language decision headline shown above the summary sentence once a choice is made. */
+export function decisionHeadline(
+  diff: FileDiff,
+  choice: Choice | null,
+  inPlace?: Side
+): string | null {
+  if (choice === null) return null;
+  if (choice === "merge") return t("diff.decision_state.merging");
+  const role = sideTemporalRole(diff, choice);
+  const keeping = choice === inPlace || choice === "left";
+  if (role === "previous" || role === "older") {
+    return t(keeping ? "diff.decision_state.keeping_previous" : "diff.decision_state.applying_previous");
+  }
+  if (role === "new" || role === "newer") {
+    return t(keeping ? "diff.decision_state.keeping_new" : "diff.decision_state.applying_new");
+  }
+  return t(keeping ? "diff.decision_state.keeping_current" : "diff.decision_state.applying_other");
+}
 
 /**
  * The state badges of a side. Only the last sync can tell that a side is the newest; when it cannot

@@ -3,7 +3,15 @@ import { render, fireEvent, cleanup } from "@testing-library/svelte";
 import DiffModal from "../src/lib/components/diff/DiffModal.svelte";
 import { buildLineDiff } from "../src/lib/diff/lineDiff";
 import { buildSegments, foldContext, mergeBlocks } from "../src/lib/diff/blocks";
-import { outcomeLabel, sideBadges, sideName, versionLabel } from "../src/lib/diff/sides";
+import {
+  blockPickLabel,
+  decisionHeadline,
+  outcomeLabel,
+  sideBadges,
+  sideName,
+  sideTemporalRole,
+  versionLabel,
+} from "../src/lib/diff/sides";
 import type { FileDiff, Side } from "../src/lib/diff/types";
 import { setLocale } from "../src/lib/i18n";
 
@@ -335,7 +343,32 @@ describe("DiffModal.svelte", () => {
     expect(queryByText("Edit merged version")).toBeNull();
     await fireEvent.click(getByText("Use the repository's version"));
     expect(getByText("Delete the file from Claude")).toBeDefined();
-    expect(getByText("Doesn't exist")).toBeDefined();
+    expect(getByText("Missing")).toBeDefined();
+  });
+
+  it("shows honest Previous vs New labels, highlights the chosen header, and updates decision headline", async () => {
+    const leftChanged = { ...sampleDiff, changed: "right" };
+    const { container, getByRole, getByText } = render(DiffModal, {
+      open: true,
+      diff: leftChanged,
+      choices: ["left", "right"],
+      onclose: vi.fn(),
+    });
+    const leftHeader = container.querySelector('[data-side="left"]')!;
+    const rightHeader = container.querySelector('[data-side="right"]')!;
+    expect(leftHeader.textContent).toContain("New");
+    expect(rightHeader.textContent).toContain("Previous");
+    expect(leftHeader.querySelector(".badge-dot")).toBeNull();
+
+    await fireEvent.click(getByRole("button", { name: "Use the repository's version" }));
+    expect(rightHeader.classList.contains("selected")).toBe(true);
+    expect(leftHeader.classList.contains("discarded")).toBe(true);
+    expect(getByText("Using previous version")).toBeDefined();
+
+    await fireEvent.click(getByRole("button", { name: "Keep Claude's version" }));
+    expect(leftHeader.classList.contains("selected")).toBe(true);
+    expect(rightHeader.classList.contains("discarded")).toBe(true);
+    expect(getByText("Keeping new version")).toBeDefined();
   });
 });
 
@@ -395,5 +428,28 @@ describe("diff sides", () => {
     );
     expect(versionLabel(sampleDiff, "right")).toBe("Usar la versión de Claude");
     expect(versionLabel(sampleDiff, "left")).toBe("Conservar la versión del repositorio");
+  });
+
+  it("derives honest temporal roles and pick labels from sync state and dates", () => {
+    const onlyRightChanged = { ...sampleDiff, changed: "right" };
+    expect(sideTemporalRole(onlyRightChanged, "right")).toBe("new");
+    expect(sideTemporalRole(onlyRightChanged, "left")).toBe("previous");
+    expect(blockPickLabel(onlyRightChanged, "right")).toBe("Usar nuevo");
+    expect(blockPickLabel(onlyRightChanged, "left")).toBe("Usar anterior");
+    expect(decisionHeadline(onlyRightChanged, "right")).toBe("Se aplicará la versión nueva");
+    expect(decisionHeadline(onlyRightChanged, "left")).toBe("Se conservará la versión anterior");
+
+    const bothChanged = { ...sampleDiff, changed: "both" };
+    expect(sideTemporalRole(bothChanged, "right")).toBe("newer");
+    expect(sideTemporalRole(bothChanged, "left")).toBe("older");
+
+    const noDates = {
+      ...sampleDiff,
+      changed: "unknown",
+      leftSide: { ...sampleDiff.leftSide, modTime: "" },
+      rightSide: { ...sampleDiff.rightSide, modTime: "" },
+    };
+    expect(sideTemporalRole(noDates, "left")).toBe("current");
+    expect(sideTemporalRole(noDates, "right")).toBe("other");
   });
 });
