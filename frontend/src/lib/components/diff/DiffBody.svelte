@@ -103,7 +103,9 @@
     overflow: auto;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     line-height: var(--diff-row);
+    scrollbar-gutter: stable;
   }
 
   .diff-body:focus-visible {

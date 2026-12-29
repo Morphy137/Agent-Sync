@@ -90,8 +90,45 @@
       "use": "Use {owner} version",
       "chosen": "Chosen"
     },
+    "temporal": {
+      "new": "New",
+      "previous": "Previous",
+      "newer": "Newer",
+      "older": "Older",
+      "current": "Current",
+      "incoming": "Incoming",
+      "other": "Other",
+      "deleted": "Deleted",
+      "missing": "Missing",
+      "chosen": "Selected",
+      "discarded": "Not used"
+    },
+    "temporal_hint": {
+      "new": "Changed since the last sync",
+      "previous": "Unchanged version from before",
+      "newer": "Later modification date",
+      "older": "Earlier modification date",
+      "current": "Version currently here",
+      "incoming": "Version from the other side",
+      "other": "Version to compare against",
+      "deleted": "Deleted since the last sync",
+      "missing": "No file exists here"
+    },
+    "decision_state": {
+      "keeping_previous": "Keeping previous version",
+      "keeping_new": "Keeping new version",
+      "applying_new": "Using new version",
+      "applying_previous": "Using previous version",
+      "keeping_current": "Keeping current version",
+      "applying_other": "Using selected version",
+      "merging": "Using combined version"
+    },
     "block": {
       "use_this": "Use this",
+      "use_previous": "Use previous",
+      "use_new": "Use new",
+      "use_current": "Use current",
+      "use_incoming": "Use incoming",
       "use_named": "Use {name}",
       "label": "Use {owner} version in change {position}",
       "keeps": "{title}, keeps {owner} version"

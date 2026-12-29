@@ -11,7 +11,14 @@
   } from "../../diff/decision";
   import { buildLineDiff } from "../../diff/lineDiff";
   import { hereSide, mapSide, swapSides } from "../../diff/orient";
-  import { changeSummary, mergeLabel, outcomeLabel, versionLabel } from "../../diff/sides";
+  import {
+    changeSummary,
+    decisionHeadline,
+    mergeLabel,
+    outcomeLabel,
+    sideInfo,
+    versionLabel,
+  } from "../../diff/sides";
   import type { DiffMenuAction, FileDiff, Side } from "../../diff/types";
   import DiffBody from "./DiffBody.svelte";
   import DiffDecision from "./DiffDecision.svelte";
@@ -105,6 +112,13 @@
     if (choice === "merge") return mergeLabel(view, targets);
     return allowed.includes(choice) ? outcomeLabel(view, choice) : undefined;
   });
+  const headline = $derived(decidable ? decisionHeadline(view, choice, viewInPlace) : null);
+  const decisionTone = $derived.by<"undecided" | "ok" | "danger" | "neutral">(() => {
+    if (!decidable) return "neutral";
+    if (choice === null) return "undecided";
+    if (choice !== "merge" && !sideInfo(view, choice).exists) return "danger";
+    return "ok";
+  });
 
   function canTake(side: Side): boolean {
     return allowed.includes(side) || side === viewInPlace;
@@ -150,6 +164,8 @@
         <DiffSideHeader
           diff={view}
           {side}
+          selected={choice === side}
+          discarded={choice !== null && choice !== "merge" && choice !== side}
           pick={decidable && canTake(side)
             ? {
                 label: versionLabel(view, side),
@@ -199,6 +215,8 @@
       {/if}
     {/if}
     <DiffDecision
+      {headline}
+      tone={decisionTone}
       {summary}
       {note}
       {applyLabel}

@@ -62,15 +62,12 @@
     background-color: var(--diff-add-word);
   }
 
-  .chosen.kind-removed {
-    border-left-color: var(--dot-conflict);
-  }
-
+  .chosen.kind-removed,
   .chosen.kind-added {
     border-left-color: var(--dot-ok);
   }
 
-  /* the version this block drops: grey instead of colored, still readable */
+  /* the version this block drops: muted instead of colored, still readable */
   .discarded {
     background-color: var(--surface-hover);
     color: var(--text-muted);

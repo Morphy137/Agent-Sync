@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { ShieldCheck } from "@lucide/svelte";
+  import { Check, CloudDownload, GitCompareArrows, Monitor, ShieldCheck } from "@lucide/svelte";
   import type { orchestrator } from "../../../wailsjs/go/models";
   import { t } from "../i18n";
   import { fileNavigation, type Side } from "../diff/types";
@@ -22,6 +22,8 @@
   type Decision = Omit<orchestrator.ConflictResolution, "path">;
   type Whole = "keep_local" | "keep_repo";
 
+  const ICON_SIZE = 15;
+  const SMALL_ICON_SIZE = 13;
   const KEEP_LOCAL: Whole = "keep_local";
   const KEEP_REPO: Whole = "keep_repo";
   const MERGE = "merge";
@@ -87,14 +89,16 @@
   }
 </script>
 
-<Modal {open} title={t("preview.title")} {onclose}>
+<Modal open={open && !viewer.open} title={t("preview.title")} {onclose}>
   <div class="preview-container">
     {#if conflicts.length > 0}
       <section class="group-section">
         <div class="section-header">
           <div class="section-title">
-            <span class="status-dot dot-conflict"></span>
-            <span>{t("preview.conflicts_section", { count: conflicts.length })}</span>
+            <span class="section-icon" aria-hidden="true">
+              <GitCompareArrows size={ICON_SIZE} />
+            </span>
+            <span>{t("remote.sync_preview.conflicts_title")}</span>
           </div>
           <div class="quick-actions">
             <Button size="sm" variant="ghost" onclick={() => setAll(KEEP_REPO)}>
@@ -106,16 +110,35 @@
           </div>
         </div>
 
+        <div class="direction-hint">
+          <span class="hint-item">
+            <Monitor size={SMALL_ICON_SIZE} aria-hidden="true" />
+            <span>{t("remote.sync_preview.columns_hint_local")}</span>
+          </span>
+          <span class="hint-item">
+            <CloudDownload size={SMALL_ICON_SIZE} aria-hidden="true" />
+            <span>{t("remote.sync_preview.columns_hint_repo")}</span>
+          </span>
+        </div>
+
         <ul class="sunken-panel conflicts-list">
           {#each conflicts as conflict (conflict.path)}
             {@const decision = decisions[conflict.path]}
             <li class="conflict-row">
-              <div class="conflict-file">
+              <button
+                type="button"
+                class="conflict-file"
+                aria-label={t("remote.changes.compare_choose_for", { path: conflict.path })}
+                onclick={() => showDiff(conflict.path)}
+              >
                 <span class="file-path"><MiddleEllipsis text={conflict.path} /></span>
-                <span class="conflict-status" class:undecided={!decision}>
-                  {t(`preview.status.${decision?.resolution ?? "undecided"}`)}
+                <span class="conflict-status" class:undecided={!decision} class:decided={Boolean(decision)}>
+                  {#if decision}
+                    <Check size={SMALL_ICON_SIZE} aria-hidden="true" />
+                  {/if}
+                  <span>{t(`preview.status.${decision?.resolution ?? "undecided"}`)}</span>
                 </span>
-              </div>
+              </button>
               <div class="conflict-control">
                 <Button
                   size="sm"
@@ -123,7 +146,8 @@
                   ariaLabel={t("preview.view_diff_label", { path: conflict.path })}
                   onclick={() => showDiff(conflict.path)}
                 >
-                  {t("preview.view_diff")}
+                  <GitCompareArrows size={SMALL_ICON_SIZE} />
+                  <span>{t("remote.sync_preview.compare_and_choose")}</span>
                 </Button>
                 <div
                   class="choice"
@@ -134,12 +158,14 @@
                     side="left"
                     label={t("conflicts.keep_local")}
                     pressed={decision?.resolution === KEEP_LOCAL}
+                    dimmed={Boolean(decision) && decision?.resolution !== KEEP_LOCAL}
                     onclick={() => decide(conflict.path, { resolution: KEEP_LOCAL })}
                   />
                   <DiffPickButton
                     side="right"
                     label={t("conflicts.keep_repo")}
                     pressed={decision?.resolution === KEEP_REPO}
+                    dimmed={Boolean(decision) && decision?.resolution !== KEEP_REPO}
                     onclick={() => decide(conflict.path, { resolution: KEEP_REPO })}
                   />
                 </div>
@@ -151,7 +177,7 @@
     {/if}
 
     <div class="notice-bar">
-      <ShieldCheck size={15} />
+      <ShieldCheck size={ICON_SIZE} aria-hidden="true" />
       <span>{t("preview.backups_notice")}</span>
     </div>
 
@@ -207,6 +233,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--space-2);
   }
 
@@ -219,15 +246,10 @@
     color: var(--ink);
   }
 
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--radius-full);
+  .section-icon {
+    display: inline-flex;
     flex-shrink: 0;
-  }
-
-  .dot-conflict {
-    background-color: var(--dot-conflict);
+    color: var(--danger);
   }
 
   .quick-actions {
@@ -236,17 +258,30 @@
     gap: var(--space-1);
   }
 
+  .direction-hint {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+
+  .hint-item {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   .sunken-panel {
     background-color: var(--surface-sunken);
-    box-shadow: var(--sunken);
     border-radius: var(--radius-md);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1);
   }
 
   .conflicts-list {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
     margin: 0;
     list-style: none;
   }
@@ -257,23 +292,48 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
-    padding: var(--space-1) 0;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
+    transition: background-color var(--motion-fast) var(--ease-out-expo);
   }
 
   .conflict-row + .conflict-row {
-    border-top: 1px solid var(--border);
-    padding-top: var(--space-2);
+    border-top: 1px solid var(--hairline);
+  }
+
+  .conflict-row:hover {
+    background-color: var(--surface-hover);
   }
 
   .conflict-file {
     display: flex;
     flex: 1 1 180px;
     flex-direction: column;
+    align-items: flex-start;
     gap: 2px;
     min-width: 0;
+    padding: var(--space-1);
+    border: none;
+    border-radius: var(--radius-xs);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: transform var(--motion-fast) var(--ease-out-expo);
+  }
+
+  .conflict-file:active {
+    transform: scale(0.99);
+  }
+
+  .conflict-file:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 
   .conflict-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     font-size: var(--text-xs);
     color: var(--text-muted);
   }
@@ -283,9 +343,15 @@
     color: var(--danger);
   }
 
+  .conflict-status.decided {
+    font-weight: var(--weight-medium);
+    color: var(--dot-ok);
+  }
+
   .conflict-control {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     flex-shrink: 0;
     gap: var(--space-2);
   }
@@ -296,6 +362,7 @@
   }
 
   .file-path {
+    max-width: 100%;
     min-width: 0;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -321,6 +388,19 @@
   .pending {
     margin: 0 auto 0 0;
     font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
     color: var(--danger);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .conflict-row,
+    .conflict-file {
+      transition: none;
+    }
+
+    .conflict-file:active {
+      transform: none;
+    }
   }
 </style>

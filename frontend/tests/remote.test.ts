@@ -134,4 +134,31 @@ describe("RepoChangesModal.svelte", () => {
       getByRole("button", { name: "Replace the file in this PC with the one from the repository" })
     ).toBeDefined();
   });
+
+  it("opens conflict comparison mode when clicking Compare and choose on a conflict", async () => {
+    appState.statusPlan = {
+      ...appState.statusPlan!,
+      behind: 2,
+      conflicts: [{ path: "shared/AGENTS.md", reason: "remote_and_local_overlap" }],
+      commitPreview: [],
+    } as any;
+    mockApi.getRepoFileDiff.mockResolvedValue({
+      leftLabel: "this_pc",
+      rightLabel: "repository",
+      changed: "both",
+      leftSide: { ...diffSide("this_pc"), modTime: "2026-01-01T00:00:00Z" },
+      rightSide: { ...diffSide("repository"), modTime: "2026-02-01T00:00:00Z" },
+      left: "old local\n",
+      right: "new remote\n",
+      binary: false,
+      transform: false,
+    });
+    const { findByRole, findByText } = render(RepoChangesModal, { open: true, onclose: vi.fn() });
+
+    await fireEvent.click(await findByRole("button", { name: "Compare and choose" }));
+    await waitFor(() =>
+      expect(mockApi.getRepoFileDiff).toHaveBeenCalledWith("shared/AGENTS.md", "conflict")
+    );
+    expect(await findByText("Run Sync to choose and apply a version for this file.")).toBeDefined();
+  });
 });

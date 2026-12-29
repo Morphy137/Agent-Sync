@@ -26,7 +26,10 @@
       style="top: {mark.start * PERCENT}%; height: max({MIN_MARK_PERCENT}%, {mark.size * PERCENT}%)"
       title={t("diff.overview.mark", { position: mark.index + 1 })}
       onclick={() => onjump(mark.index)}
-    ></button>
+    >
+      <span class="half left"></span>
+      <span class="half right"></span>
+    </button>
   {/each}
 </div>
 
@@ -43,11 +46,27 @@
     position: absolute;
     left: 2px;
     right: 2px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     padding: 0;
     border: none;
     border-radius: 2px;
-    background: linear-gradient(to right, var(--dot-conflict) 50%, var(--dot-ok) 0);
+    overflow: hidden;
+    background: transparent;
     cursor: pointer;
+  }
+
+  .half {
+    display: block;
+    height: 100%;
+  }
+
+  .half.left {
+    background-color: var(--dot-conflict);
+  }
+
+  .half.right {
+    background-color: var(--dot-ok);
   }
 
   .mark:hover,
@@ -57,8 +76,9 @@
   }
 
   @media (forced-colors: active) {
-    .mark {
-      background: CanvasText;
+    .half.left,
+    .half.right {
+      background-color: CanvasText;
     }
   }
 </style>

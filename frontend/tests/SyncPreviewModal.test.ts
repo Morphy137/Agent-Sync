@@ -53,13 +53,16 @@ describe("SyncPreviewModal.svelte", () => {
 
   it("shows every conflict undecided and blocks the sync until each one is decided", async () => {
     const onconfirm = vi.fn();
-    const { getByText, getAllByText, getByRole } = render(SyncPreviewModal, {
+    const { getByText, getAllByText, getByRole, container } = render(SyncPreviewModal, {
       open: true,
       plan: planWithConflicts(["shared/AGENTS.md", "skills/review/SKILL.md"]),
       onclose: vi.fn(),
       onconfirm,
     });
 
+    expect(container.querySelector(".status-dot")).toBeNull();
+    expect(getByText("Local (this PC)")).toBeDefined();
+    expect(getByText("Incoming (repository)")).toBeDefined();
     expect(getAllByText("Not decided")).toHaveLength(2);
     expect(getByText("Decide 2 conflicts before syncing.")).toBeDefined();
     const sync = getByRole("button", { name: "Start Sync" }) as HTMLButtonElement;
