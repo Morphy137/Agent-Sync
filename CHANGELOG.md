@@ -16,6 +16,11 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 - Sync conflicts have a "View differences" button: compare both versions, keep one or combine them change by change before syncing.
 
 ### Changed
+- Rules, destinations, sources, and statuses now use clean text instead of colored dots or boxed pills. Only warnings, conflicts, and pending changes show status icons.
+- The top bar now shows your Git and cloud sync status directly, so you can set up Git, connect a remote, or review incoming and local changes without opening the notification bell.
+- Navigation tabs, intros, icons, and the settings panel are cleaner and flatter. Opening a dialog from Settings closes the drawer instead of stacking windows.
+- File comparisons clearly label which version is previous and which is new, highlight the side you chose, dim the unused side, and show the direction of changes in the review list.
+- Dialogs, drawers, menus, expanding details, tab switches, and toast notifications now animate smoothly with opaque backdrops and clean exit transitions, respecting reduced-motion settings.
 - File comparisons show each version by name (Repository, This PC, Server) with its path, date and what changed since the last sync.
 - Comparison buttons say exactly what will happen and preview the lines added and removed.
 - File comparisons look like a code editor: your version on the left and the other one on the right, lines aligned side by side, changed words highlighted, a map of changes at the edge and a unified view.

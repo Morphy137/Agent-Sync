@@ -103,9 +103,7 @@ describe("LocationsView.svelte", () => {
   it("explains that folders are named per computer", async () => {
     const { findByText } = render(LocationsView);
     expect(
-      await findByText(
-        "Name the folders on this PC. Rules use the name, so each computer can have its own path."
-      )
+      await findByText("Folders on this PC (agents and tools) that rules can target.")
     ).toBeDefined();
   });
 
@@ -140,8 +138,8 @@ describe("LocationsView.svelte", () => {
   it("opens the recognizers file", async () => {
     mockApi.getRecognizersPath.mockResolvedValue("C:/config/recognizers.json");
     mockApi.openPath.mockResolvedValue(undefined);
-    const { findByText } = render(LocationsView);
-    await fireEvent.click(await findByText("Open detection settings"));
+    const { findByRole } = render(LocationsView);
+    await fireEvent.click(await findByRole("button", { name: "Open detection settings" }));
     await waitFor(() =>
       expect(mockApi.openPath).toHaveBeenCalledWith("C:/config/recognizers.json")
     );

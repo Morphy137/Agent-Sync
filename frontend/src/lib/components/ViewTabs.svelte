@@ -23,29 +23,37 @@
   let track = $state<HTMLDivElement | undefined>();
   const buttons: HTMLButtonElement[] = $state([]);
   let thumb = $state({ left: 0, width: 0, ready: false, animated: false });
+  let hasMeasured = false;
+  let thumbAnimated = false;
   let snapFrame: number | null = null;
 
   /** Tabs have different widths, so the sliding thumb is measured from the active button. */
   function measure(silent = false) {
     const active = buttons[tabs.findIndex((tab) => tab.id === value)];
     if (!active) return;
+    const left = active.offsetLeft;
+    const width = active.offsetWidth;
     if (silent) {
-      thumb = { left: active.offsetLeft, width: active.offsetWidth, ready: true, animated: false };
+      thumbAnimated = false;
+      hasMeasured = true;
+      thumb = { left, width, ready: true, animated: false };
       if (snapFrame !== null) cancelAnimationFrame(snapFrame);
       if (typeof requestAnimationFrame !== "undefined") {
         snapFrame = requestAnimationFrame(() => {
           snapFrame = null;
+          thumbAnimated = true;
           thumb = { ...thumb, animated: true };
         });
       }
       return;
     }
-    thumb = { left: active.offsetLeft, width: active.offsetWidth, ready: true, animated: thumb.animated };
+    hasMeasured = true;
+    thumb = { left, width, ready: true, animated: thumbAnimated };
   }
 
   $effect(() => {
     void value;
-    measure(!thumb.ready);
+    measure(!hasMeasured);
   });
 
   $effect(() => {

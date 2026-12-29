@@ -35,9 +35,9 @@ describe.each([
 
   it("closes only when the press starts and ends on the backdrop", async () => {
     const p = props();
-    const { container } = render(Component as typeof Modal, p);
-    const backdrop = container.querySelector(".backdrop") as HTMLElement;
-    const input = container.querySelector("input") as HTMLElement;
+    const { baseElement } = render(Component as typeof Modal, p);
+    const backdrop = baseElement.querySelector(".backdrop") as HTMLElement;
+    const input = baseElement.querySelector("input") as HTMLElement;
     // Selection drag: press inside the dialog, release on the backdrop.
     await fireEvent.pointerDown(input);
     await fireEvent.click(backdrop);
@@ -50,8 +50,8 @@ describe.each([
   it("asks before closing a dirty dialog by backdrop, Escape or the X button", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const p = props({ dirty: true });
-    const { container, getByRole } = render(Component as typeof Modal, p);
-    const backdrop = container.querySelector(".backdrop") as HTMLElement;
+    const { baseElement, getByRole } = render(Component as typeof Modal, p);
+    const backdrop = baseElement.querySelector(".backdrop") as HTMLElement;
     await fireEvent.pointerDown(backdrop);
     await fireEvent.click(backdrop);
     await fireEvent.click(getByRole("button", { name: "Close" }));
@@ -170,6 +170,8 @@ describe("TutorialModal focus trap", () => {
     card.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(onfinish).toHaveBeenCalledOnce();
     await rerender({ open: false, onfinish });
-    expect(document.activeElement).toBe(trigger);
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(trigger);
+    });
   });
 });

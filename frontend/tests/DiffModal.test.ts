@@ -165,19 +165,19 @@ describe("DiffModal.svelte", () => {
   });
 
   it("colors lines like an editor and tells screen readers", () => {
-    const { container } = render(DiffModal, {
+    const { baseElement } = render(DiffModal, {
       open: true,
       diff: sampleDiff,
       choices: ["left", "right"],
       onclose: vi.fn(),
     });
     const text = (kind: string) =>
-      [...container.querySelectorAll(`.kind-${kind} .line-text`)].map((node) =>
+      [...baseElement.querySelectorAll(`.kind-${kind} .line-text`)].map((node) =>
         node.textContent?.replace(/^Changed in [^:]+:/, "")
       );
     expect(text("removed")).toEqual(["B", "d"]);
     expect(text("added")).toEqual(["b"]);
-    expect(container.querySelector(".kind-removed")?.textContent).toContain(
+    expect(baseElement.querySelector(".kind-removed")?.textContent).toContain(
       "Changed in This PC · Claude:"
     );
   });
@@ -216,48 +216,48 @@ describe("DiffModal.svelte", () => {
   it("walks through changes with Alt+arrows and through files", async () => {
     Element.prototype.scrollIntoView = vi.fn();
     const onnext = vi.fn();
-    const { container, getByRole } = render(DiffModal, {
+    const { baseElement, getByRole } = render(DiffModal, {
       open: true,
       diff: sampleDiff,
       files: { position: 1, total: 2, onprevious: vi.fn(), onnext },
       onclose: vi.fn(),
     });
-    await fireEvent.keyDown(container.querySelector(".diff-body")!, {
+    await fireEvent.keyDown(baseElement.querySelector(".diff-body")!, {
       key: "ArrowDown",
       altKey: true,
     });
-    expect(document.activeElement).toBe(container.querySelector('[data-change="0"]'));
+    expect(document.activeElement).toBe(baseElement.querySelector('[data-change="0"]'));
     await fireEvent.click(getByRole("button", { name: "Next file" }));
     expect(onnext).toHaveBeenCalledOnce();
   });
 
   it("collapses unchanged lines until asked", async () => {
     const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
-    const { container, getByText } = render(DiffModal, {
+    const { baseElement, getByText } = render(DiffModal, {
       open: true,
       diff: { ...sampleDiff, left: lines.join("\n") + "\nx\n", right: lines.join("\n") + "\ny\n" },
       onclose: vi.fn(),
     });
-    const contextRows = () => container.querySelectorAll(".split-row:has(.kind-context)").length;
+    const contextRows = () => baseElement.querySelectorAll(".split-row:has(.kind-context)").length;
     expect(contextRows()).toBe(3);
     await fireEvent.click(getByText("Show 27 unchanged lines"));
     expect(contextRows()).toBe(30);
   });
 
   it("shows no changes for identical text from differently labeled locations", () => {
-    const { getByText, container } = render(DiffModal, {
+    const { getByText, baseElement } = render(DiffModal, {
       open: true,
       subtitle: "folder-one/settings.json → folder-two/settings.json",
       diff: { ...sampleDiff, left: "same\ncontent\n", right: "same\ncontent\n" },
       onclose: vi.fn(),
     });
     expect(getByText("Both versions are identical.")).toBeDefined();
-    expect(container.querySelectorAll(".kind-added, .kind-removed")).toHaveLength(0);
+    expect(baseElement.querySelectorAll(".kind-added, .kind-removed")).toHaveLength(0);
   });
 
   it.each(["en", "es"] as const)("discloses line-ending-only changes in %s", (locale) => {
     setLocale(locale);
-    const { getByText, queryByText, container } = render(DiffModal, {
+    const { getByText, queryByText, baseElement } = render(DiffModal, {
       open: true,
       diff: { ...sampleDiff, left: "same\r\ntext\r\n", right: "same\ntext\n" },
       onclose: vi.fn(),
@@ -266,12 +266,12 @@ describe("DiffModal.svelte", () => {
       ? "Only CRLF/LF line endings differ; the text is unchanged."
       : "Solo cambian los finales de línea CRLF/LF; el texto no cambia.")).toBeDefined();
     expect(queryByText("Both versions are identical.")).toBeNull();
-    expect(container.querySelectorAll(".kind-added, .kind-removed")).toHaveLength(0);
+    expect(baseElement.querySelectorAll(".kind-added, .kind-removed")).toHaveLength(0);
   });
 
   it.each(["en", "es"] as const)("makes final-newline-only changes visible in %s", (locale) => {
     setLocale(locale);
-    const { getByText, container } = render(DiffModal, {
+    const { getByText, baseElement } = render(DiffModal, {
       open: true,
       diff: { ...sampleDiff, left: "value", right: "value\n" },
       choices: ["left"],
@@ -280,27 +280,27 @@ describe("DiffModal.svelte", () => {
     expect(getByText(locale === "en"
       ? "No newline at end of file"
       : "Sin salto de línea al final del archivo")).toBeDefined();
-    expect(container.querySelector(".kind-added")?.textContent).toContain(
+    expect(baseElement.querySelector(".kind-added")?.textContent).toContain(
       locale === "en" ? "No newline at end of file" : "Sin salto de línea al final del archivo",
     );
-    expect(container.querySelector(".kind-removed")?.textContent).not.toContain(
+    expect(baseElement.querySelector(".kind-removed")?.textContent).not.toContain(
       locale === "en" ? "No newline at end of file" : "Sin salto de línea al final del archivo",
     );
   });
 
   it("isolates a real edit and discloses normalized line endings", () => {
-    const { getByText, container } = render(DiffModal, {
+    const { getByText, baseElement } = render(DiffModal, {
       open: true,
       diff: { ...sampleDiff, left: "a\r\nb\r\nc\r\n", right: "a\nB\nc\n" },
       choices: ["left"],
       onclose: vi.fn(),
     });
     expect(getByText("CRLF/LF line endings are compared as equivalent.")).toBeDefined();
-    expect(container.querySelectorAll(".split-row:has(.kind-context)")).toHaveLength(2);
-    expect(container.querySelectorAll(".kind-removed")).toHaveLength(1);
-    expect(container.querySelectorAll(".kind-added")).toHaveLength(1);
-    expect(container.querySelector(".kind-removed .line-text")?.textContent).toMatch(/:B$/);
-    expect(container.querySelector(".kind-added .line-text")?.textContent).toMatch(/:b$/);
+    expect(baseElement.querySelectorAll(".split-row:has(.kind-context)")).toHaveLength(2);
+    expect(baseElement.querySelectorAll(".kind-removed")).toHaveLength(1);
+    expect(baseElement.querySelectorAll(".kind-added")).toHaveLength(1);
+    expect(baseElement.querySelector(".kind-removed .line-text")?.textContent).toMatch(/:B$/);
+    expect(baseElement.querySelector(".kind-added .line-text")?.textContent).toMatch(/:b$/);
   });
 
   it("shows a notice for binary files", () => {
@@ -348,14 +348,14 @@ describe("DiffModal.svelte", () => {
 
   it("shows honest Previous vs New labels, highlights the chosen header, and updates decision headline", async () => {
     const leftChanged = { ...sampleDiff, changed: "right" };
-    const { container, getByRole, getByText } = render(DiffModal, {
+    const { baseElement, getByRole, getByText } = render(DiffModal, {
       open: true,
       diff: leftChanged,
       choices: ["left", "right"],
       onclose: vi.fn(),
     });
-    const leftHeader = container.querySelector('[data-side="left"]')!;
-    const rightHeader = container.querySelector('[data-side="right"]')!;
+    const leftHeader = baseElement.querySelector('[data-side="left"]')!;
+    const rightHeader = baseElement.querySelector('[data-side="right"]')!;
     expect(leftHeader.textContent).toContain("New");
     expect(rightHeader.textContent).toContain("Previous");
     expect(leftHeader.querySelector(".badge-dot")).toBeNull();

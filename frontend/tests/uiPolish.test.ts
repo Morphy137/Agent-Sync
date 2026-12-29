@@ -149,7 +149,7 @@ describe("Select.svelte", () => {
     await fireEvent.keyDown(trigger, { key: "ArrowDown" });
     await fireEvent.keyDown(trigger, { key: "Enter" });
     expect(onchange).toHaveBeenCalledWith("b");
-    expect(queryByRole("listbox")).toBeNull();
+    await waitFor(() => expect(queryByRole("listbox")).toBeNull());
   });
 });
 

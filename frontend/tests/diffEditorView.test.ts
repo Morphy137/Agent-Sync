@@ -57,12 +57,12 @@ describe("row alignment", () => {
   });
 
   it("renders a hatched filler where a side has no line", () => {
-    const { container } = render(DiffModal, {
+    const { baseElement } = render(DiffModal, {
       open: true,
       diff: { ...conflictDiff, left: "a\nb\nc\nz\n", right: "a\nB\nz\n" },
       onclose: vi.fn(),
     });
-    const changeRows = container.querySelectorAll("[data-change] .split-row");
+    const changeRows = baseElement.querySelectorAll("[data-change] .split-row");
     expect(changeRows).toHaveLength(2);
     expect(changeRows[1].querySelectorAll(".filler")).toHaveLength(1);
     cleanup();
@@ -91,15 +91,16 @@ describe("word highlight", () => {
 
   it("highlights words in both layouts with screen-reader text", async () => {
     setLocale("en");
-    const { container, getByRole } = render(DiffModal, {
+    const { baseElement, getByRole } = render(DiffModal, {
       open: true,
       diff: conflictDiff,
       onclose: vi.fn(),
     });
-    const marked = () => [...container.querySelectorAll("mark.word")].map((node) => node.textContent);
+    const marked = () =>
+      [...baseElement.querySelectorAll("mark.word")].map((node) => node.textContent);
     expect(marked()).toEqual(["changed text:tabs", "changed text:spaces"]);
     await fireEvent.click(getByRole("radio", { name: "Unified" }));
-    expect(container.querySelectorAll(".split-row")).toHaveLength(0);
+    expect(baseElement.querySelectorAll(".split-row")).toHaveLength(0);
     expect(marked()).toEqual(["changed text:tabs", "changed text:spaces"]);
     cleanup();
   });

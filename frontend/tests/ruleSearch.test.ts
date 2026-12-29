@@ -171,7 +171,7 @@ describe("Rules search", () => {
       conflicts: 0,
     });
     const view = render(RulesView);
-    const section = await view.findByRole("button", { name: /Instructions.*1 rule/i });
+    const section = await view.findByRole("button", { name: /^Instructions$/i });
     await fireEvent.click(section);
     expect(view.queryByRole("article", { name: "Agent instructions" })).toBeNull();
     expect(

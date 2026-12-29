@@ -183,7 +183,7 @@ describe("RulesView.svelte", () => {
     mockApi.syncRules.mockResolvedValue({ written: 1, captured: 0, skipped: 2 });
     const { findByRole, getByRole } = render(RulesView);
     await findByRole("heading", { name: "Agent instructions" });
-    await fireEvent.click(getByRole("button", { name: "Sync rules" }));
+    await fireEvent.click(getByRole("button", { name: "Apply rules now" }));
     await waitFor(() =>
       expect(
         appState.alertNotifications.some((item) => item.message.includes("2 need review"))
