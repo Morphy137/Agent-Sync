@@ -70,7 +70,7 @@ describe("SubscriptionsView.svelte", () => {
     expect(expand.getAttribute("aria-expanded")).toBe("true");
     expect(getByRole("button", { name: "View changes in skills/review/SKILL.md" })).toBeDefined();
     await fireEvent.click(expand);
-    expect(queryByText("skills/review/SKILL.md")).toBeNull();
+    await waitFor(() => expect(queryByText("skills/review/SKILL.md")).toBeNull());
   });
 
   it("reserves the expand zone on subscriptions without incoming changes", async () => {

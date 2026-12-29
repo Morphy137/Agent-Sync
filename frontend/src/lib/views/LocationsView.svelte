@@ -1,17 +1,18 @@
 <script lang="ts">
   import ViewHeader from "../components/ViewHeader.svelte";
+  import HelpPopover, { type HelpCase } from "../components/HelpPopover.svelte";
   import { untrack } from "svelte";
-  import { FolderOpen, Pencil, Trash2, FileCog } from "@lucide/svelte";
+  import { FolderOpen, Pencil, Trash2, FileCog, ScanSearch, TriangleAlert } from "@lucide/svelte";
   import type { service } from "../../../wailsjs/go/models";
   import { api } from "../api";
   import { appState } from "../stores/appState.svelte";
+  import { formatPath } from "../formatPath";
   import { t } from "../i18n";
   import Button from "../components/Button.svelte";
   import IconButton from "../components/IconButton.svelte";
   import MiddleEllipsis from "../components/MiddleEllipsis.svelte";
   import Modal from "../components/Modal.svelte";
   import Spinner from "../components/Spinner.svelte";
-  import Badge from "../components/rules/Badge.svelte";
   import LocationForm from "../components/rules/LocationForm.svelte";
   import "../components/cardZones.css";
 
@@ -19,10 +20,36 @@
   let loading = $state(true);
   let editing = $state<{ alias: string; path: string; locked: boolean } | null>(null);
   let removing = $state<service.LocationInfo | null>(null);
-  let recognizersPath = $state("");
 
   const mapped = $derived(locations.filter((l) => l.path));
   const unmapped = $derived(locations.filter((l) => !l.path));
+  const homePath = $derived(
+    locations.find((l) => l.alias === "home")?.path ??
+      appState.config?.locations?.find((l) => l.alias === "home")?.path
+  );
+  const summary = $derived(
+    unmapped.length > 0
+      ? t(`locations.unmapped_count_${unmapped.length === 1 ? "one" : "other"}`, {
+          count: unmapped.length,
+        })
+      : undefined
+  );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.locations.builtin_label"), description: t("help.locations.builtin_desc") },
+    { label: t("help.locations.detected_label"), description: t("help.locations.detected_desc") },
+    { label: t("help.locations.custom_label"), description: t("help.locations.custom_desc") },
+    { label: t("help.locations.unmapped_label"), description: t("help.locations.unmapped_desc") },
+  ]);
+  const agentHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.locations.agents_scan_label"),
+      description: t("help.locations.agents_scan_desc"),
+    },
+    {
+      label: t("help.locations.agents_install_label"),
+      description: t("help.locations.agents_install_desc"),
+    },
+  ]);
 
   $effect(() => {
     void appState.rulesVersion;
@@ -41,6 +68,10 @@
 
   function startAdd() {
     editing = { alias: "", path: "", locked: false };
+  }
+
+  function scanAgents() {
+    appState.openAgentSetup();
   }
 
   function startEdit(loc: service.LocationInfo) {
@@ -77,8 +108,8 @@
 
   async function openRecognizers() {
     try {
-      recognizersPath = await api.getRecognizersPath();
-      await api.openPath(recognizersPath);
+      const path = await api.getRecognizersPath();
+      await api.openPath(path);
     } catch (err) {
       appState.showError(err);
     }
@@ -88,19 +119,42 @@
 <section class="view">
   <ViewHeader
     title={t("locations.title")}
-    summary={t("locations.summary", { count: mapped.length })}
-    intro={t("locations.intro")}
+    {summary}
+    helpTitle={t("help.locations.title")}
+    {helpItems}
     primaryLabel={t("locations.add")}
     onprimary={startAdd}
-  />
+  >
+    {#snippet actions()}
+      <IconButton label={t("locations.recognizers_open")} onclick={openRecognizers}>
+        <FileCog size={16} />
+      </IconButton>
+    {/snippet}
+  </ViewHeader>
+
+  <section class="card integrations" aria-labelledby="agent-integrations-title">
+    <div class="row-title">
+      <ScanSearch size={16} aria-hidden="true" />
+      <h3 id="agent-integrations-title" class="card-title">{t("locations.agents_title")}</h3>
+      <HelpPopover title={t("help.locations.agents_title")} items={agentHelpItems} />
+    </div>
+    <div>
+      <Button variant="secondary" size="sm" onclick={scanAgents}>
+        <ScanSearch size={16} aria-hidden="true" />
+        {t("locations.scan_agents")}
+      </Button>
+    </div>
+  </section>
 
   {#if loading}
     <div class="loading"><Spinner size="sm" /></div>
   {:else}
     {#if unmapped.length > 0}
       <div class="unmapped">
-        <h3 class="card-title">{t("locations.unmapped_title")}</h3>
-        <p class="hint">{t("locations.unmapped_desc")}</p>
+        <div class="row-title warning-title">
+          <TriangleAlert size={15} aria-hidden="true" />
+          <h3 class="card-title">{t("locations.unmapped_title")}</h3>
+        </div>
         <ul class="list">
           {#each unmapped as loc (loc.alias)}
             <li class="row row-unmapped">
@@ -129,13 +183,19 @@
       {#each mapped as loc (loc.alias)}
         <li class="row">
           <span class="alias" title={loc.alias}>{loc.alias}</span>
-          <span class="path"><MiddleEllipsis text={loc.path} /></span>
+          <span class="path"><MiddleEllipsis text={formatPath(loc.path, { home: homePath })} title={loc.path} /></span>
           <div class="tags" title={tagLabels(loc).join(" · ")}>
-            {#if loc.builtin}<Badge>{t("locations.builtin")}</Badge>{/if}
-            {#if loc.profileLabel}
-              <Badge tone="success">{t("locations.detected", { label: loc.profileLabel })}</Badge>
+            {#if loc.builtin}
+              <span class="status-text status-muted">{t("locations.builtin")}</span>
             {/if}
-            {#if !loc.exists}<Badge tone="danger">{t("locations.missing")}</Badge>{/if}
+            {#if loc.profileLabel}
+              <span class="status-text status-ok">
+                {t("locations.detected", { label: loc.profileLabel })}
+              </span>
+            {/if}
+            {#if !loc.exists}
+              <span class="status-text status-danger">{t("locations.missing")}</span>
+            {/if}
           </div>
           <span class="hint usage"
             >{t(`locations.used_by_${loc.ruleCount === 1 ? "one" : "other"}`, {
@@ -160,20 +220,6 @@
         </li>
       {/each}
     </ul>
-
-    <section class="card recognizers">
-      <div class="row-title">
-        <FileCog size={16} aria-hidden="true" />
-        <h3 class="card-title">{t("locations.recognizers_title")}</h3>
-      </div>
-      <p class="hint">{t("locations.recognizers_desc")}</p>
-      {#if recognizersPath}<span class="path"><MiddleEllipsis text={recognizersPath} /></span>{/if}
-      <div>
-        <Button variant="secondary" size="sm" onclick={openRecognizers}>
-          {t("locations.recognizers_open")}
-        </Button>
-      </div>
-    </section>
   {/if}
 </section>
 
@@ -212,7 +258,7 @@
       <Button variant="ghost" size="sm" onclick={() => (removing = null)}>
         {t("common.cancel")}
       </Button>
-      <Button variant="primary" size="sm" onclick={confirmRemove}>{t("locations.remove")}</Button>
+      <Button variant="danger" size="sm" onclick={confirmRemove}>{t("locations.remove")}</Button>
     </div>
   </div>
 </Modal>
@@ -240,12 +286,17 @@
   }
 
   .unmapped {
-    box-shadow:
-      var(--elev-1),
-      inset 3px 0 0 var(--dot-up);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .warning-title {
+    color: var(--warning);
+  }
+
+  .warning-title .card-title {
+    color: var(--warning);
   }
 
   .list {
@@ -326,10 +377,34 @@
     grid-area: tags;
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    gap: var(--space-1);
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    row-gap: 2px;
     min-width: 0;
+    max-width: 100%;
     overflow: hidden;
+  }
+
+  .status-text {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status-muted {
+    color: var(--text-muted);
+  }
+
+  .status-ok {
+    color: var(--success);
+  }
+
+  .status-danger {
+    color: var(--danger);
   }
 
   .usage {
@@ -386,7 +461,7 @@
     color: var(--text-muted);
   }
 
-  .recognizers {
+  .integrations {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);

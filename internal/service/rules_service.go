@@ -500,7 +500,25 @@ func (s *Service) GetRuleDiff(ruleID, destID, relPath string) (*rulesync.Diff, e
 	if err != nil {
 		return nil, err
 	}
+	s.nameDiffSidesLocked(&diff)
 	return &diff, nil
+}
+
+// nameDiffSidesLocked replaces location aliases and subscription IDs with the names users know.
+func (s *Service) nameDiffSidesLocked(diff *rulesync.Diff) {
+	if idx := s.subscriptionIndexLocked(diff.LeftSide.Name); idx >= 0 {
+		diff.LeftSide.Name = s.cfg.Subscriptions[idx].Name
+	}
+	alias := diff.RightSide.Name
+	for _, loc := range s.cfg.Locations {
+		if loc.Alias != alias {
+			continue
+		}
+		if profile, ok := s.recognizersLocked().DetectFolder(loc.Path); ok && profile.Label != "" {
+			diff.RightSide.Name = profile.Label
+		}
+		return
+	}
 }
 
 // emitStatusLocked recomputes the global plan (no fetch) and emits it.
@@ -743,6 +761,7 @@ func isTreeNoise(name string) bool {
 
 // listSourceTree walks root (skipping .git and ignored names) and annotates entries with detected kinds.
 func listSourceTree(root string, maxDepth int, set *recognize.Set) ([]SourceTreeEntry, error) {
+	root = fsops.WalkRoot(root)
 	entries := make([]SourceTreeEntry, 0)
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
 		if walkErr != nil || path == root {

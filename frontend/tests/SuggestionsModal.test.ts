@@ -166,7 +166,9 @@ describe("SuggestionsModal.svelte", () => {
     const { findByText, getByText, getAllByRole } = renderModal();
     expect(await findByText("Claude instructions")).toBeDefined();
     expect(getByText("AGENTS/Claude/CLAUDE-AGENTS.md")).toBeDefined();
-    expect(getByText("/home/me/.claude/CLAUDE.md")).toBeDefined();
+    const claudeResolved = getByText("~/.claude/CLAUDE.md");
+    expect(claudeResolved).toBeDefined();
+    expect(claudeResolved.getAttribute("title")).toBe("/home/me/.claude/CLAUDE.md");
     expect(getByText("A file is already there and will be replaced.")).toBeDefined();
     expect(getByText("The source path is not allowed.")).toBeDefined();
     expect(getByText("../../.bashrc")).toBeDefined();
@@ -187,7 +189,9 @@ describe("SuggestionsModal.svelte", () => {
       expect(mockApi.selectFolder).toHaveBeenCalledWith("Choose the folder for codex")
     );
     await waitFor(() => expect(apply.disabled).toBe(false));
-    expect(getByText("/home/me/.codex")).toBeDefined();
+    const codexResolved = getByText("~/.codex");
+    expect(codexResolved).toBeDefined();
+    expect(codexResolved.getAttribute("title")).toBe("/home/me/.codex");
   });
 
   it("unticking the rule that needs a folder lets the others apply", async () => {
@@ -209,7 +213,9 @@ describe("SuggestionsModal.svelte", () => {
     const { findByRole, getByText } = renderModal();
     const apply = (await findByRole("button", { name: "Apply 1 rule" })) as HTMLButtonElement;
     expect(getByText("codex found on this PC. Confirm or change the folder.")).toBeDefined();
-    expect(getByText("/home/me/.codex")).toBeDefined();
+    const codexResolved = getByText("~/.codex");
+    expect(codexResolved).toBeDefined();
+    expect(codexResolved.getAttribute("title")).toBe("/home/me/.codex");
     expect(apply.disabled).toBe(false);
   });
 

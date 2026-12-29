@@ -38,17 +38,9 @@ func Load() (*State, error) {
 	configDir := config.GetConfigDir()
 	statePath := filepath.Join(configDir, StateFileName)
 
-	data, err := os.ReadFile(statePath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return NewState(), nil
-		}
-		return nil, apperr.Wrap(apperr.WriteFailed, err)
-	}
-
 	st := NewState()
-	if err := json.Unmarshal(data, st); err != nil {
-		return nil, apperr.Wrap(apperr.WriteFailed, err)
+	if _, err := config.ReadDataFile(statePath, apperr.StateUnreadable, st); err != nil {
+		return nil, err
 	}
 
 	if st.Baselines == nil {
@@ -74,6 +66,9 @@ func (s *State) Save() error {
 	}
 
 	statePath := filepath.Join(configDir, StateFileName)
+	if err := config.GuardOverwrite(statePath, apperr.StateUnreadable, &State{}); err != nil {
+		return err
+	}
 	return fsops.AtomicWrite(statePath, data, fsops.DefaultFilePerms)
 }
 

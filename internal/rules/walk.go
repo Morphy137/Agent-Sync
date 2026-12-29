@@ -37,12 +37,13 @@ func WalkSource(root string) (map[string]string, error) {
 		return nil, apperr.New(apperr.SourceNotFound).WithParam("path", root)
 	}
 
+	walkRoot := fsops.WalkRoot(absRoot)
 	files := make(map[string]string)
-	walkErr := filepath.Walk(absRoot, func(p string, fi os.FileInfo, err error) error {
+	walkErr := filepath.Walk(walkRoot, func(p string, fi os.FileInfo, err error) error {
 		if err != nil {
 			return err
 		}
-		if p == absRoot {
+		if p == walkRoot {
 			return nil
 		}
 		if shouldSkipName(fi.Name()) {

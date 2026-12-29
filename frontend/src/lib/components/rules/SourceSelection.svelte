@@ -1,7 +1,10 @@
 <script lang="ts">
   import { FileText, Folder, LayoutGrid, List, X } from "@lucide/svelte";
   import { t } from "../../i18n";
+  import { formatDisplayPath } from "../../formatPath";
+  import { appState } from "../../stores/appState.svelte";
   import IconButton from "../IconButton.svelte";
+  import MiddleEllipsis from "../MiddleEllipsis.svelte";
   import { baseName, fileExtension } from "./ruleUi";
 
   interface Props {
@@ -41,7 +44,9 @@
 
 <div class="selection">
   <div class="selection-head">
-    <span class="selection-base" title={base}>{base}</span>
+    <span class="selection-base"
+      ><MiddleEllipsis text={formatDisplayPath(base, appState.config)} title={base} /></span
+    >
     <span class="selection-count">{t(`rules.source.selection_count_${items.length === 1 ? "one" : "other"}`, { count: items.length })}</span
     >
     <div class="view-toggle" role="group" aria-label={t("rules.source.view_label")}>
@@ -108,11 +113,6 @@
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--text-muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    direction: rtl;
-    text-align: left;
   }
 
   .selection-count {

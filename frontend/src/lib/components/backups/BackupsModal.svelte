@@ -3,6 +3,7 @@
   import { FolderOpen, History } from "@lucide/svelte";
   import type { service } from "../../../../wailsjs/go/models";
   import { api } from "../../api";
+  import { formatDisplayPath } from "../../formatPath";
   import { t, formatDate } from "../../i18n";
   import { describeError } from "../../i18n/errors";
   import { appState } from "../../stores/appState.svelte";
@@ -104,7 +105,7 @@
         "success",
         t(countKey("backups.restored_toast", result.restored.length), {
           count: result.restored.length,
-          target: result.target,
+          target: formatDisplayPath(result.target, appState.config),
         })
       );
       confirming = false;
@@ -189,7 +190,9 @@
               {formatDate(selected.createdAt)} · {reasonLabel(selected.reason)}
             </p>
             {#if selected.targetPath}
-              <p class="muted path" title={selected.targetPath}>{selected.targetPath}</p>
+              <p class="muted path" title={selected.targetPath}>
+                {formatDisplayPath(selected.targetPath, appState.config)}
+              </p>
             {/if}
           </header>
 
@@ -224,10 +227,10 @@
 
           {#if confirming}
             <div class="confirm" role="alert">
-              <p class="confirm-text">
+              <p class="confirm-text" title={selected.targetPath}>
                 {t(countKey("backups.confirm_message", selectedFiles.length), {
                   count: selectedFiles.length,
-                  target: selected.targetPath,
+                  target: formatDisplayPath(selected.targetPath, appState.config),
                 })}
               </p>
               <div class="actions">

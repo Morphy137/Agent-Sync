@@ -129,8 +129,6 @@
     margin: 0;
     font-size: var(--text-xs);
     font-weight: var(--weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--text-muted);
   }
 
@@ -159,7 +157,7 @@
 
   code {
     font-family: var(--font-mono);
-    font-size: 0.92em;
+    font-size: max(0.92em, var(--text-xs));
     padding: 0 4px;
     border-radius: var(--radius-xs);
     background-color: var(--surface);

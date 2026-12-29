@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api } from "../../api";
+  import { formatPath } from "../../formatPath";
   import { t } from "../../i18n";
   import { appState } from "../../stores/appState.svelte";
   import Select from "../Select.svelte";
@@ -30,11 +31,12 @@
   });
 
   function optionLabel(option: LocationOption): string {
+    const displayPath = formatPath(option.path, { locations: options });
     if (option.alias === BUILTIN_HOME_ALIAS) {
-      return t("rules.location_select.home_option", { path: option.path });
+      return t("rules.location_select.home_option", { path: displayPath });
     }
     if (!option.mapped) return t("rules.location_select.unmapped_option", { alias: option.alias });
-    return t("rules.location_select.option", { alias: option.alias, path: option.path });
+    return t("rules.location_select.option", { alias: option.alias, path: displayPath });
   }
 
   const selectOptions = $derived([

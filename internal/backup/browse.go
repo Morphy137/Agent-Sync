@@ -59,6 +59,13 @@ type Entry struct {
 	Size  int64
 	// Path is the absolute snapshot folder.
 	Path string
+
+	filesDir string
+}
+
+// filePath is where the snapshot stores rel.
+func (e Entry) filePath(rel string) string {
+	return filepath.Join(e.Path, e.filesDir, filepath.FromSlash(rel))
 }
 
 // RestoreFile is one file ready to be copied from a snapshot to its destination.
@@ -110,13 +117,18 @@ func buildEntry(id, group string, info BackupInfo) (Entry, bool) {
 		Reason:     info.Reason,
 		Path:       info.Path,
 		Files:      []string{},
+		filesDir:   info.filesDir,
 	}
 	for _, rel := range info.Files {
 		cleaned, ok := CleanRelPath(rel)
 		if !ok {
 			continue
 		}
-		stat, err := os.Lstat(filepath.Join(info.Path, filepath.FromSlash(cleaned)))
+		// Earlier versions overwrote such a file with the manifest, so its content is gone.
+		if entry.filesDir == "" && collidesWithManifest(cleaned) {
+			continue
+		}
+		stat, err := os.Lstat(entry.filePath(cleaned))
 		if err != nil || !stat.Mode().IsRegular() {
 			continue
 		}
@@ -215,6 +227,7 @@ func Open(backupRoot, id string) (Entry, error) {
 		Reason:     manifest.Reason,
 		Files:      manifest.Files,
 		Path:       dir,
+		filesDir:   manifest.FilesDir,
 	}
 	entry, ok := buildEntry(id, segments[0], info)
 	if !ok {
@@ -298,7 +311,7 @@ func PrepareRestore(entry Entry, root string, rels []string) ([]RestoreFile, err
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, RestoreFile{Rel: rel, Src: filepath.Join(entry.Path, filepath.FromSlash(rel)), Dst: dst})
+		files = append(files, RestoreFile{Rel: rel, Src: entry.filePath(rel), Dst: dst})
 	}
 	return files, nil
 }

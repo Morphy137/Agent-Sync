@@ -11,6 +11,7 @@
     "delete": "Eliminar",
     "back": "Volver",
     "dismiss_toast": "Descartar notificación",
+    "discard_confirm": "Tienes cambios sin guardar. ¿Cerrar y descartarlos?",
     "toggle_switch": "Alternar opción"
   },
   "path_field": {
@@ -48,10 +49,22 @@
     "creating": "Creando repositorio..."
   },
   "titlebar": {
-    "check_remote": "Buscar cambios",
+    "check_remote": "Buscar actualizaciones en el repositorio remoto",
     "sync_button": "Sincronizar",
+    "sync_tooltip_remote": "Aplicar reglas y sincronizar con el remoto",
+    "sync_tooltip_local": "Aplicar reglas en este PC (sin remoto conectado)",
+    "sync_tooltip_idle": "Todo está al día",
+    "git_setup": "Configurar Git",
+    "git_setup_tooltip": "Inicializa Git y conecta un repositorio remoto si lo deseas",
+    "no_remote": "Conectar remoto",
+    "no_remote_tooltip": "Conecta un repositorio remoto para sincronizar entre equipos",
+    "remote_incoming_one": "1 cambio remoto",
+    "remote_incoming_other": "{count} cambios remotos",
+    "local_outgoing_one": "1 cambio local",
+    "local_outgoing_other": "{count} cambios locales",
+    "review_changes_tooltip": "Revisar cambios del repositorio",
     "settings_button": "Ajustes",
-    "change_root": "Cambiar raíz del repositorio",
+    "change_root": "Cambiar carpeta de sincronización",
     "window_minimize": "Minimizar ventana",
     "window_maximize": "Maximizar ventana",
     "window_restore": "Restaurar ventana",
@@ -97,7 +110,20 @@
     "commit_preview": "Archivos que se guardarán en el historial de Git",
     "backups_notice": "Se crea una copia de seguridad antes de sobrescribir archivos.",
     "button_cancel": "Cancelar",
-    "button_sync": "Iniciar Sincronización"
+    "button_sync": "Iniciar Sincronización",
+    "view_diff": "Ver diferencias",
+    "view_diff_label": "Ver diferencias en {path}",
+    "choice_label": "Versión para {path}",
+    "status": {
+      "undecided": "Sin decidir",
+      "keep_local": "Se queda la versión de este PC",
+      "keep_repo": "Se usa la versión del repositorio",
+      "merge": "Se usa una versión combinada"
+    },
+    "undecided_one": "Decide {count} conflicto antes de sincronizar.",
+    "undecided_other": "Decide {count} conflictos antes de sincronizar.",
+    "diff_title": "Conflicto: comparar versiones",
+    "diff_note": "No se escribe nada hasta que inicies la sincronización. Antes se guarda una copia de la versión que reemplazas."
   },
   "conflicts": {
     "title": "Resolución de Conflictos",
@@ -120,8 +146,8 @@
     "backup_retention_label": "Número de copias que se conservan",
     "check_interval_label": "Buscar cambios remotos",
     "confirm_before_sync_label": "Confirmar antes de sincronizar",
-    "auto_apply_label": "Aplicar actualizaciones de suscripciones automáticamente",
-    "auto_apply_hint": "Solo archivos sin conflictos ni cambios locales. Antes se hace una copia.",
+    "auto_apply_label": "Aplicar automáticamente actualizaciones de suscripciones",
+    "auto_apply_hint": "Interruptor global para las suscripciones con actualización automática activada en su tarjeta. Nunca sobrescribe cambios locales ni conflictos; antes se crea una copia.",
     "close_to_tray_label": "Seguir en la bandeja del sistema",
     "close_to_tray_hint": "Cerrar la ventana la oculta. Usa el icono de la bandeja para abrir o salir.",
     "start_with_windows_label": "Iniciar con Windows",
@@ -130,6 +156,9 @@
     "start_with_windows_unavailable": "No disponible en compilaciones de desarrollo.",
     "root_path_label": "Carpeta del repositorio",
     "remote_url_label": "URL del repositorio remoto",
+    "remote_not_connected": "Sin conectar",
+    "remote_connect_button": "Conectar",
+    "remote_change_button": "Cambiar",
     "git_name_label": "Nombre de Usuario Git",
     "git_email_label": "Correo de Usuario Git",
     "git_name_placeholder": "Tu Nombre",
@@ -260,7 +289,14 @@
     "auto_applied_title": "Actualizaciones aplicadas",
     "auto_applied_message_one": "{count} archivo actualizado desde {sources}",
     "auto_applied_message_other": "{count} archivos actualizados desde {sources}",
-    "close": "Cerrar notificación"
+    "close": "Cerrar notificación",
+    "dismiss": "Descartar alerta",
+    "clear_all": "Borrar todo",
+    "repeated": "×{count}",
+    "sync_review_title": "Sincronización terminada con elementos por revisar",
+    "sync_review_message_one": "{synced} archivo sincronizado, {skipped} requieren revisión.",
+    "sync_review_message_other": "{synced} archivos sincronizados, {skipped} requieren revisión.",
+    "sync_review_action": "Revisar"
   },
   "changelog": {
     "title": "Novedades",

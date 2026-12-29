@@ -4,6 +4,7 @@
   import { ArrowRight, FolderOpen, TriangleAlert } from "@lucide/svelte";
   import type { service } from "../../../../wailsjs/go/models";
   import { api } from "../../api";
+  import { formatDisplayPath } from "../../formatPath";
   import { t } from "../../i18n";
   import { appState } from "../../stores/appState.svelte";
   import Button from "../Button.svelte";
@@ -232,7 +233,9 @@
                   {/if}
                 </div>
                 {#if item.valid && dest.mapped}
-                  <code class="resolved" title={dest.targetPath}>{dest.targetPath}</code>
+                  <code class="resolved" title={dest.targetPath}>
+                    {formatDisplayPath(dest.targetPath, appState.config)}
+                  </code>
                   {#if dest.targetExists && !dest.applied}
                     <p class="note">
                       {keepsExistingFile(dest)
@@ -246,7 +249,7 @@
                     <span class="folder-hint">{folderHint(dest.location)}</span>
                     {#if folders[dest.location]}
                       <code class="resolved" title={folders[dest.location]}>
-                        {folders[dest.location]}
+                        {formatDisplayPath(folders[dest.location], appState.config)}
                       </code>
                     {/if}
                     <Button
@@ -391,15 +394,13 @@
 
   .tag {
     flex-shrink: 0;
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface);
-    font-size: 11px;
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
     color: var(--text-muted);
   }
 
   .tag-warn {
-    color: var(--dot-conflict);
+    color: var(--danger-text);
   }
 
   .description,
@@ -432,10 +433,8 @@
   .flow-label {
     flex-shrink: 0;
     min-width: 36px;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-subtle);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
   }
 
   .path,
@@ -452,9 +451,8 @@
 
   .alias {
     flex-shrink: 0;
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface);
+    font-weight: var(--weight-medium);
+    color: var(--ink);
   }
 
   .resolved {

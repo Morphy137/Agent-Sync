@@ -11,6 +11,7 @@
     "delete": "Delete",
     "back": "Back",
     "dismiss_toast": "Dismiss notification",
+    "discard_confirm": "You have unsaved changes. Close and discard them?",
     "toggle_switch": "Toggle switch"
   },
   "path_field": {
@@ -48,10 +49,22 @@
     "creating": "Creating repository..."
   },
   "titlebar": {
-    "check_remote": "Check for remote changes",
+    "check_remote": "Check remote repository for updates",
     "sync_button": "Sync",
+    "sync_tooltip_remote": "Apply rules and sync with remote",
+    "sync_tooltip_local": "Apply rules locally (no remote connected)",
+    "sync_tooltip_idle": "Everything is up to date",
+    "git_setup": "Set up Git",
+    "git_setup_tooltip": "Initialize Git and optionally connect a remote repository",
+    "no_remote": "Connect remote",
+    "no_remote_tooltip": "Connect a remote repository to sync across PCs",
+    "remote_incoming_one": "1 remote change",
+    "remote_incoming_other": "{count} remote changes",
+    "local_outgoing_one": "1 local change",
+    "local_outgoing_other": "{count} local changes",
+    "review_changes_tooltip": "Review repository changes",
     "settings_button": "Settings",
-    "change_root": "Change repository root",
+    "change_root": "Switch sync folder",
     "window_minimize": "Minimize window",
     "window_maximize": "Maximize window",
     "window_restore": "Restore window",
@@ -97,7 +110,20 @@
     "commit_preview": "Files to be saved in Git history",
     "backups_notice": "Overwritten files are backed up first.",
     "button_cancel": "Cancel",
-    "button_sync": "Start Sync"
+    "button_sync": "Start Sync",
+    "view_diff": "View differences",
+    "view_diff_label": "View differences in {path}",
+    "choice_label": "Version for {path}",
+    "status": {
+      "undecided": "Not decided",
+      "keep_local": "Keeps this PC's version",
+      "keep_repo": "Uses the repository's version",
+      "merge": "Uses a combined version"
+    },
+    "undecided_one": "Decide {count} conflict before syncing.",
+    "undecided_other": "Decide {count} conflicts before syncing.",
+    "diff_title": "Conflict: compare versions",
+    "diff_note": "Nothing is written until you start the sync. The version you replace is backed up first."
   },
   "conflicts": {
     "title": "Conflict Resolution",
@@ -120,8 +146,8 @@
     "backup_retention_label": "Number of backups to keep",
     "check_interval_label": "Check for remote changes",
     "confirm_before_sync_label": "Confirm before syncing",
-    "auto_apply_label": "Apply subscription updates automatically",
-    "auto_apply_hint": "Only files with no conflicts or local edits. A backup is made first.",
+    "auto_apply_label": "Auto-apply subscription updates",
+    "auto_apply_hint": "Global switch for subscriptions with per-card auto-update enabled. Local edits and conflicts are never overwritten; a backup is made first.",
     "close_to_tray_label": "Keep running in the system tray",
     "close_to_tray_hint": "Closing the window hides it. Use the tray icon to open or quit.",
     "start_with_windows_label": "Start with Windows",
@@ -130,6 +156,9 @@
     "start_with_windows_unavailable": "Not available in development builds.",
     "root_path_label": "Repository folder",
     "remote_url_label": "Remote repository URL",
+    "remote_not_connected": "Not connected",
+    "remote_connect_button": "Connect",
+    "remote_change_button": "Change",
     "git_name_label": "Git User Name",
     "git_email_label": "Git User Email",
     "git_name_placeholder": "Your Name",
@@ -260,7 +289,14 @@
     "auto_applied_title": "Updates applied",
     "auto_applied_message_one": "{count} file updated from {sources}",
     "auto_applied_message_other": "{count} files updated from {sources}",
-    "close": "Close notification"
+    "close": "Close notification",
+    "dismiss": "Dismiss alert",
+    "clear_all": "Clear all",
+    "repeated": "×{count}",
+    "sync_review_title": "Sync finished with items to review",
+    "sync_review_message_one": "{synced} file synced, {skipped} need review.",
+    "sync_review_message_other": "{synced} files synced, {skipped} need review.",
+    "sync_review_action": "Review"
   },
   "changelog": {
     "title": "What's new",

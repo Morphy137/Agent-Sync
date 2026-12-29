@@ -1,4 +1,4 @@
-import { File, FileText, Folder, Plug, Sparkles } from "@lucide/svelte";
+import { Blocks, File, FileText, Folder, Plug } from "@lucide/svelte";
 import { t } from "../../i18n";
 import type { EntryKind } from "./tree";
 
@@ -35,7 +35,7 @@ export function syncActionLabel(kind: EntryKind): string {
 export function kindIcon(kind: EntryKind): typeof File {
   switch (kind) {
     case "skill":
-      return Sparkles;
+      return Blocks;
     case "mcp":
       return Plug;
     case "instructions":

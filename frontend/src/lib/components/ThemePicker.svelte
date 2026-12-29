@@ -14,9 +14,13 @@
   interface Props {
     value: string;
     onchange: (themeId: string) => void;
+    /** "grid" renders the full theme grid only, for use inside a parent modal. */
+    variant?: "default" | "grid";
+    /** When provided, delegates the "More" dialog to the parent so overlays do not stack. */
+    onopenMore?: () => void;
   }
 
-  let { value, onchange }: Props = $props();
+  let { value, onchange, variant = "default", onopenMore }: Props = $props();
 
   let moreOpen = $state(false);
 
@@ -33,6 +37,14 @@
   function pick(id: string) {
     onchange(id);
     moreOpen = false;
+  }
+
+  function openMore() {
+    if (onopenMore) {
+      onopenMore();
+      return;
+    }
+    moreOpen = true;
   }
 
   function handleSystemToggle(checked: boolean) {
@@ -63,41 +75,51 @@
   </button>
 {/snippet}
 
-<div class="theme-picker">
-  <span class="picker-label" id="theme-picker-label">{t("settings.theme_label")}</span>
-  <div class="theme-grid" role="radiogroup" aria-labelledby="theme-picker-label">
-    {#each featured as theme (theme.id)}
-      {@render themeCard(theme)}
-    {/each}
-    {#if activeExtra}
-      {@render themeCard(activeExtra)}
-    {:else}
-      <button type="button" class="theme-card more" onclick={() => (moreOpen = true)}>
-        <span class="theme-preview more-preview" aria-hidden="true"><Plus size={18} /></span>
-        <span class="theme-name">{t("settings.themes_more")}</span>
-      </button>
-    {/if}
-  </div>
-  {#if activeExtra}
-    <button type="button" class="link-button" onclick={() => (moreOpen = true)}>
-      {t("settings.themes_more")}
-    </button>
-  {/if}
-
-  <Switch
-    label={t("settings.theme_follow_system")}
-    checked={followsSystem}
-    onchange={handleSystemToggle}
-  />
-</div>
-
-<Modal open={moreOpen} title={t("settings.themes_more_title")} onclose={() => (moreOpen = false)}>
+{#if variant === "grid"}
   <div class="theme-grid wide" role="radiogroup" aria-label={t("settings.themes_more_title")}>
     {#each THEMES as theme (theme.id)}
       {@render themeCard(theme)}
     {/each}
   </div>
-</Modal>
+{:else}
+  <div class="theme-picker">
+    <span class="picker-label" id="theme-picker-label">{t("settings.theme_label")}</span>
+    <div class="theme-grid" role="radiogroup" aria-labelledby="theme-picker-label">
+      {#each featured as theme (theme.id)}
+        {@render themeCard(theme)}
+      {/each}
+      {#if activeExtra}
+        {@render themeCard(activeExtra)}
+      {:else}
+        <button type="button" class="theme-card more" onclick={openMore}>
+          <span class="theme-preview more-preview" aria-hidden="true"><Plus size={18} /></span>
+          <span class="theme-name">{t("settings.themes_more")}</span>
+        </button>
+      {/if}
+    </div>
+    {#if activeExtra}
+      <button type="button" class="link-button" onclick={openMore}>
+        {t("settings.themes_more")}
+      </button>
+    {/if}
+
+    <Switch
+      label={t("settings.theme_follow_system")}
+      checked={followsSystem}
+      onchange={handleSystemToggle}
+    />
+  </div>
+
+  {#if !onopenMore}
+    <Modal open={moreOpen} title={t("settings.themes_more_title")} onclose={() => (moreOpen = false)}>
+      <div class="theme-grid wide" role="radiogroup" aria-label={t("settings.themes_more_title")}>
+        {#each THEMES as theme (theme.id)}
+          {@render themeCard(theme)}
+        {/each}
+      </div>
+    </Modal>
+  {/if}
+{/if}
 
 <style>
   .theme-picker {
@@ -119,7 +141,7 @@
   }
 
   .theme-grid.wide {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
 
   .theme-card {
@@ -135,7 +157,13 @@
     color: var(--ink);
     font-family: var(--font-sans);
     cursor: pointer;
-    transition: box-shadow var(--duration-fast) var(--easing-out);
+    transition:
+      box-shadow var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .theme-card:active {
+    transform: scale(0.97);
   }
 
   .theme-card:hover {
@@ -222,5 +250,13 @@
 
   .link-button:hover {
     color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-card,
+    .theme-card:active {
+      transition: none;
+      transform: none;
+    }
   }
 </style>

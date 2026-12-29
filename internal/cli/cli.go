@@ -14,8 +14,11 @@ import (
 	"strings"
 
 	"agentsync/internal/apperr"
+	"agentsync/internal/config"
 	"agentsync/internal/mcpserver"
 	"agentsync/internal/ops"
+	"agentsync/internal/rulesync"
+	"agentsync/internal/service"
 )
 
 // Version is the CLI version; overridden at build time with -ldflags "-X agentsync/internal/cli.Version=...".
@@ -76,8 +79,35 @@ type env struct {
 	langSet bool
 }
 
-// API returns the shared ops.API, creating it on first use (and adopting the configured language).
+// loadFailure aborts a command whose settings cannot be read; runCommand turns it into an error.
+type loadFailure struct{ err error }
+
+// API returns the shared ops.API for running operations, aborting the command when the user's
+// config or state is unreadable, because it would act on default settings.
 func (e *env) API() *ops.API {
+	api := e.rawAPI()
+	if err := api.LoadError(); err != nil {
+		panic(loadFailure{err})
+	}
+	return api
+}
+
+// runCommand runs fn and returns the load failure raised by API, if any.
+func runCommand(fn func() (any, error)) (result any, err error) {
+	defer func() {
+		switch raised := recover().(type) {
+		case nil:
+		case loadFailure:
+			result, err = nil, raised.err
+		default:
+			panic(raised)
+		}
+	}()
+	return fn()
+}
+
+// rawAPI creates the ops.API on first use (and adopts the configured language).
+func (e *env) rawAPI() *ops.API {
 	if e.api == nil {
 		e.api = e.factory()
 		if !e.langSet {
@@ -111,15 +141,23 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, factory A
 		}
 		return ExitOK
 	}
-	result, err := cmd.run(e, cmdArgs)
+	result, err := runCommand(func() (any, error) { return cmd.run(e, cmdArgs) })
 	if err != nil {
 		return fail(e, stdout, stderr, jsonOut, err)
 	}
+	partial := partialError(result)
 	if jsonOut {
-		writeJSON(stdout, Envelope{OK: true, Data: result})
-		return ExitOK
+		envelope := Envelope{OK: partial == nil, Data: result}
+		if partial != nil {
+			envelope.Error = errorBody(partial, false)
+		}
+		writeJSON(stdout, envelope)
+	} else {
+		render(stdout, e.lang, result)
 	}
-	render(stdout, e.lang, result)
+	if partial != nil {
+		return ExitError
+	}
 	return ExitOK
 }
 
@@ -151,6 +189,17 @@ func splitGlobalFlags(args []string) (jsonOut bool, lang string, help bool, rest
 	return jsonOut, lang, help, rest
 }
 
+// partialError reports the destinations a command could not sync while it finished the others.
+func partialError(result any) error {
+	switch v := result.(type) {
+	case *rulesync.ApplyResult:
+		return v.PartialError()
+	case *service.SubscriptionUpdateResult:
+		return v.Applied.PartialError()
+	}
+	return nil
+}
+
 func fail(e *env, stdout, stderr io.Writer, jsonOut bool, err error) int {
 	code := ExitError
 	var ue *usageError
@@ -158,6 +207,9 @@ func fail(e *env, stdout, stderr io.Writer, jsonOut bool, err error) int {
 		code = ExitUsage
 	}
 	body := errorBody(err, code == ExitUsage)
+	if message := loadFailureMessage(e.lang, body); message != "" {
+		body.Message = message
+	}
 	if jsonOut {
 		writeJSON(stdout, Envelope{OK: false, Error: body})
 		return code
@@ -178,6 +230,18 @@ func errorBody(err error, usage bool) *ErrorBody {
 		return &ErrorBody{Code: "usage", Message: err.Error()}
 	}
 	return &ErrorBody{Code: apperr.Unknown, Message: err.Error()}
+}
+
+// loadFailureMessage explains an unreadable config or state file in the user's language.
+func loadFailureMessage(lang string, body *ErrorBody) string {
+	if body.Code != apperr.ConfigUnreadable && body.Code != apperr.StateUnreadable {
+		return ""
+	}
+	message := tr(lang, "err."+body.Code, body.Params[config.ParamPath])
+	if backup := body.Params[config.ParamBackup]; backup != "" {
+		message += " " + tr(lang, "err.unreadable_copy", backup)
+	}
+	return message
 }
 
 func writeJSON(w io.Writer, v any) {
@@ -239,5 +303,5 @@ func runMCP(e *env, args []string) error {
 	if _, err := expectArgs(newFlags("mcp"), args); err != nil {
 		return err
 	}
-	return mcpserver.New(e.API(), Version).Run(e.ctx)
+	return mcpserver.New(e.rawAPI(), Version).Run(e.ctx)
 }

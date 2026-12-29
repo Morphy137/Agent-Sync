@@ -3,7 +3,7 @@
   import Spinner from "./Spinner.svelte";
 
   interface Props {
-    variant?: "primary" | "secondary" | "ghost";
+    variant?: "primary" | "secondary" | "ghost" | "danger";
     size?: "sm" | "md";
     type?: "button" | "submit" | "reset";
     disabled?: boolean;
@@ -92,15 +92,14 @@
 
   .btn-primary:hover:not(:disabled) {
     background-color: var(--accent-hover);
-    transform: translateY(-1px);
   }
 
   .btn-primary:active:not(:disabled) {
-    transform: translateY(0);
+    transform: scale(0.97);
     box-shadow: var(--elev-1);
   }
 
-  /* Secondary: --surface + --elev-1, hover --elev-2 + translateY(-1px), active --pressed + --surface-sunken */
+  /* Secondary: --surface + --elev-1, hover --elev-2, active --pressed + --surface-sunken */
   .btn-secondary {
     background-color: var(--surface);
     color: var(--ink);
@@ -109,13 +108,12 @@
 
   .btn-secondary:hover:not(:disabled) {
     box-shadow: var(--elev-2);
-    transform: translateY(-1px);
   }
 
   .btn-secondary:active:not(:disabled) {
     background-color: var(--surface-sunken);
     box-shadow: var(--pressed);
-    transform: translateY(0);
+    transform: scale(0.97);
   }
 
   /* Ghost: transparent rest, --surface + --elev-1 hover, --pressed active */
@@ -133,13 +131,30 @@
   .btn-ghost:active:not(:disabled) {
     background-color: var(--surface-sunken);
     box-shadow: var(--pressed);
+    transform: scale(0.97);
+  }
+
+  /* Danger: solid --danger-solid with its own readable text color in every theme */
+  .btn-danger {
+    background-color: var(--danger-solid);
+    color: var(--danger-contrast);
+    box-shadow: var(--primary-elev);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    background-color: var(--danger-solid-hover);
+  }
+
+  .btn-danger:active:not(:disabled) {
+    transform: scale(0.97);
+    box-shadow: var(--elev-1);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .btn,
-    .btn-primary:hover:not(:disabled),
-    .btn-secondary:hover:not(:disabled) {
+    .btn:active:not(:disabled) {
       transform: none;
+      transition: none;
     }
   }
 </style>

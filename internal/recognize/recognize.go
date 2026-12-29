@@ -70,6 +70,9 @@ type DetectCondition struct {
 }
 
 // Detect describes how a folder is recognized as belonging to a profile.
+// Nonempty FolderNames require a case-insensitive base-name match; AnyOf then
+// adds evidence to that identity. With no FolderNames, AnyOf alone identifies
+// a folder, allowing explicit marker-only custom profiles.
 type Detect struct {
 	FolderNames []string          `json:"folderNames,omitempty"`
 	AnyOf       []DetectCondition `json:"anyOf,omitempty"`

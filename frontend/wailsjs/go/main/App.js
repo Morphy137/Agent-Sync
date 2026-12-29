@@ -62,6 +62,10 @@ export function DiscardRepoFile(arg1) {
   return window['go']['main']['App']['DiscardRepoFile'](arg1);
 }
 
+export function DismissAgentSetup() {
+  return window['go']['main']['App']['DismissAgentSetup']();
+}
+
 export function ExcludeRepoPath(arg1) {
   return window['go']['main']['App']['ExcludeRepoPath'](arg1);
 }
@@ -88,6 +92,10 @@ export function GetGitInfo() {
 
 export function GetGitignore() {
   return window['go']['main']['App']['GetGitignore']();
+}
+
+export function GetLoadWarnings() {
+  return window['go']['main']['App']['GetLoadWarnings']();
 }
 
 export function GetRecognizersPath() {
@@ -136,6 +144,10 @@ export function InitRepository() {
 
 export function InspectPath(arg1) {
   return window['go']['main']['App']['InspectPath'](arg1);
+}
+
+export function InstallAgentIntegrations(arg1) {
+  return window['go']['main']['App']['InstallAgentIntegrations'](arg1);
 }
 
 export function InstallUpdate() {
@@ -236,6 +248,10 @@ export function SaveRuleCategory(arg1, arg2) {
 
 export function SaveRuleSourceFile(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SaveRuleSourceFile'](arg1, arg2, arg3, arg4);
+}
+
+export function ScanAgents() {
+  return window['go']['main']['App']['ScanAgents']();
 }
 
 export function SelectFile(arg1, arg2) {

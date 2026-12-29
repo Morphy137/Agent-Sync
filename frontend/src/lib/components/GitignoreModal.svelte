@@ -77,7 +77,7 @@
   }
 </script>
 
-<Modal {open} title={t("exclusions.title")} size="lg" {onclose}>
+<Modal {open} title={t("exclusions.title")} size="lg" {dirty} {onclose}>
   <div class="exclusions">
     <p class="description">{t("exclusions.description")}</p>
 
@@ -86,7 +86,9 @@
         <ShieldCheck size={16} />
         <span>
           {missingCount > 0
-            ? t(`exclusions.recommended_missing_${missingCount === 1 ? "one" : "other"}`, { count: missingCount })
+            ? t(`exclusions.recommended_missing_${missingCount === 1 ? "one" : "other"}`, {
+                count: missingCount,
+              })
             : t("exclusions.recommended_ok")}
         </span>
       </div>
@@ -201,6 +203,11 @@
     background-color: var(--surface-sunken);
     box-shadow: var(--sunken);
     overflow: hidden;
+    transition: box-shadow var(--duration-fast) var(--easing-out);
+  }
+
+  .editor-frame:has(.editor:focus-visible) {
+    box-shadow: var(--focus-ring);
   }
 
   .editor {
@@ -215,10 +222,6 @@
     font-size: var(--text-sm);
     line-height: 1.6;
     outline: none;
-  }
-
-  .editor:focus-visible {
-    box-shadow: inset var(--focus-ring);
   }
 
   .editor-loading {

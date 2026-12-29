@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/svelte";
+import { tick } from "svelte";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import RuleCard from "../src/lib/components/rules/RuleCard.svelte";
 import { setLocale } from "../src/lib/i18n";
 
@@ -185,8 +186,10 @@ describe("Compact rule list", () => {
     expect(getByRole("img", { name: "Paused: overlap" })).toBeDefined();
 
     await fireEvent.click(expand);
-    expect(queryByText("GEMINI.md")).toBeNull();
-    expect(queryByRole("group", { name: "Destinations (2)" })).toBeNull();
+    await waitFor(() => {
+      expect(queryByText("GEMINI.md")).toBeNull();
+      expect(queryByRole("group", { name: "Destinations (2)" })).toBeNull();
+    });
   });
 
   it("lists the synced files of a folder only after expanding it", async () => {
@@ -316,9 +319,101 @@ describe("Compact rule list", () => {
     expect(getByRole("menuitem", { name: "Delete" })).toBeDefined();
     await fireEvent.click(getByRole("menuitem", { name: "Open source" }));
     expect(onopen).toHaveBeenCalledWith(sourcePath);
-    expect(queryByRole("menu")).toBeNull();
+    await waitFor(() => expect(queryByRole("menu")).toBeNull());
     await fireEvent.click(menuButton);
     await fireEvent.click(getByRole("menuitem", { name: "Edit" }));
     expect(onedit).toHaveBeenCalledOnce();
   });
+
+  it("moves focus into the menu, navigates with the keyboard and returns focus on Escape", async () => {
+    const { getByRole, queryByRole } = renderRule();
+    const menuButton = getByRole("button", { name: "More options for Agent instructions" });
+    menuButton.focus();
+    await fireEvent.click(menuButton);
+    await tick();
+    const items = getAllByRoleIn(getByRole("menu"));
+    expect(document.activeElement).toBe(items[0]);
+    await fireEvent.keyDown(items[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[1]);
+    await fireEvent.keyDown(items[1], { key: "End" });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    await fireEvent.keyDown(items[items.length - 1], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(items[0]);
+    await fireEvent.keyDown(items[0], { key: "ArrowUp" });
+    expect(document.activeElement).toBe(items[items.length - 1]);
+    await fireEvent.keyDown(items[items.length - 1], { key: "Home" });
+    expect(document.activeElement).toBe(items[0]);
+    await fireEvent.keyDown(items[0], { key: "Escape" });
+    await waitFor(() => expect(queryByRole("menu")).toBeNull());
+    expect(document.activeElement).toBe(menuButton);
+  });
+
+  it("returns focus to the trigger after choosing a menu item", async () => {
+    const { getByRole } = renderRule();
+    const menuButton = getByRole("button", { name: "More options for Agent instructions" });
+    await fireEvent.click(menuButton);
+    await tick();
+    await fireEvent.click(getByRole("menuitem", { name: "Duplicate" }));
+    expect(document.activeElement).toBe(menuButton);
+  });
+
+  it("names the state of the rule with a shape and not only a color", () => {
+    const { getByRole } = renderRule();
+    const state = getByRole("img", { name: /changed on both sides/i });
+    expect(state.querySelector("svg")).not.toBeNull();
+    expect(state.classList.contains("state-conflict")).toBe(true);
+  });
+
+  it("forwards contextmenu events with default prevented and propagation stopped", () => {
+    const oncontextmenu = vi.fn();
+    const { getByRole } = render(RuleCard, {
+      status: {
+        rule: {
+          id: "r1",
+          name: "Agent instructions",
+          enabled: true,
+          source: { origin: "repo", path: "shared/AGENTS.md" },
+          kind: "auto",
+          destinations: [firstDestination],
+        },
+        scope: "repo",
+        detectedKind: "instructions",
+        destinations: [
+          {
+            ruleId: "r1",
+            destId: "d1",
+            state: "ready",
+            targetRoot: "C:/home/.claude",
+            files: [file],
+          },
+        ],
+      } as any,
+      sourcePath,
+      compact: true,
+      ontoggle: vi.fn(),
+      onedit: vi.fn(),
+      onduplicate: vi.fn(),
+      ondelete: vi.fn(),
+      onopen: vi.fn(),
+      onview: vi.fn(),
+      onreview: vi.fn(),
+      oncontextmenu,
+    });
+    const card = getByRole("article", { name: "Agent instructions" });
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 30,
+      clientY: 40,
+    });
+    const stopSpy = vi.spyOn(event, "stopPropagation");
+    card.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(stopSpy).toHaveBeenCalledOnce();
+    expect(oncontextmenu).toHaveBeenCalledWith(event);
+  });
 });
+
+function getAllByRoleIn(menu: HTMLElement): HTMLElement[] {
+  return [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+}

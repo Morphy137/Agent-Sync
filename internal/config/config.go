@@ -57,6 +57,8 @@ type Config struct {
 	Theme                string `json:"theme"`
 	// TutorialCompleted records that the first-run tutorial was finished or skipped.
 	TutorialCompleted bool `json:"tutorialCompleted"`
+	// AgentSetupCompleted is local to this machine's configuration.
+	AgentSetupCompleted bool `json:"agentSetupCompleted"`
 	// DisableUpdateCheck turns off the automatic check for new versions.
 	DisableUpdateCheck bool `json:"disableUpdateCheck"`
 	// AutoApplyUpdates writes pending changes of subscription rules during periodic checks.
@@ -114,18 +116,13 @@ func Load() (*Config, error) {
 	configDir := GetConfigDir()
 	configPath := filepath.Join(configDir, ConfigFileName)
 
-	data, err := os.ReadFile(configPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			cfg := DefaultConfig()
-			return cfg, nil
-		}
-		return nil, apperr.Wrap(apperr.WriteFailed, err)
-	}
-
 	cfg := DefaultConfig()
-	if err := json.Unmarshal(data, cfg); err != nil {
-		return nil, apperr.Wrap(apperr.WriteFailed, err)
+	found, err := ReadDataFile(configPath, apperr.ConfigUnreadable, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return cfg, nil
 	}
 
 	// Apply defaults if zero values exist
@@ -154,8 +151,17 @@ func Load() (*Config, error) {
 	return cfg, nil
 }
 
-// Save writes the configuration atomically to disk.
+// Save writes the configuration atomically to disk, following links in the config folder path.
 func Save(cfg *Config) error {
+	return save(cfg, fsops.AtomicWrite)
+}
+
+// SaveStrict is Save for agent setup: a link anywhere in the config folder path is rejected.
+func SaveStrict(cfg *Config) error {
+	return save(cfg, fsops.AtomicWriteStrict)
+}
+
+func save(cfg *Config, write func(string, []byte, os.FileMode) error) error {
 	configDir := GetConfigDir()
 	if err := os.MkdirAll(configDir, fsops.DefaultDirPerms); err != nil {
 		return apperr.Wrap(apperr.WriteFailed, err)
@@ -167,7 +173,10 @@ func Save(cfg *Config) error {
 	}
 
 	configPath := filepath.Join(configDir, ConfigFileName)
-	return fsops.AtomicWrite(configPath, data, fsops.DefaultFilePerms)
+	if err := GuardOverwrite(configPath, apperr.ConfigUnreadable, &Config{}); err != nil {
+		return err
+	}
+	return write(configPath, data, fsops.DefaultFilePerms)
 }
 
 // IsSubdirectory returns true if childPath is equal to or inside parentPath.

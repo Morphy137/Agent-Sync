@@ -171,7 +171,7 @@ describe("Rules search", () => {
       conflicts: 0,
     });
     const view = render(RulesView);
-    const section = await view.findByRole("button", { name: /Instructions.*1 rule/i });
+    const section = await view.findByRole("button", { name: /^Instructions$/i });
     await fireEvent.click(section);
     expect(view.queryByRole("article", { name: "Agent instructions" })).toBeNull();
     expect(
@@ -184,7 +184,7 @@ describe("Rules search", () => {
     localStorage.removeItem("agentsync_collapsed_categories:C:/repo");
   });
 
-  async function setupReordering() {
+  async function setupReordering(enterEdit = true) {
     localStorage.removeItem("agentsync_category_order:C:/repo");
     localStorage.removeItem("agentsync_rule_order:C:/repo");
     mockApi.getRuleCategories.mockResolvedValue([
@@ -192,11 +192,13 @@ describe("Rules search", () => {
       { id: "skill", name: "", color: "purple", scope: "builtin" },
     ]);
     const other = makeStatus("r3", "Other skill", { origin: "repo", path: "other" }, []);
+    const loose = makeStatus("r4", "Loose rule", { origin: "repo", path: "loose" }, []);
     mockApi.getRulesReport.mockResolvedValue({
       rules: [
         { ...instructions, rule: { ...instructions.rule, categoryId: "instructions" } },
         { ...skills, rule: { ...skills.rule, categoryId: "skill" } },
         { ...other, rule: { ...other.rule, categoryId: "skill" } },
+        loose,
       ],
       collisions: [],
       unmapped: [],
@@ -204,9 +206,82 @@ describe("Rules search", () => {
       conflicts: 0,
     });
     const view = render(RulesView);
-    await view.findByRole("button", { name: /Drag to reorder Skills;/ });
+    await view.findByRole("button", { name: "Skills" });
+    if (enterEdit) {
+      const categoryBar = view.container.querySelector(
+        'section[aria-label="Skills"] .category-bar'
+      ) as HTMLElement;
+      await fireEvent.contextMenu(categoryBar, { clientX: 60, clientY: 60 });
+      await fireEvent.click(await view.findByRole("menuitem", { name: "Edit" }));
+      await view.findByRole("button", { name: /Drag to reorder Skills;/ });
+    }
     return view;
   }
+
+  it("hides drag handles by default and reveals them via category right-click Edit", async () => {
+    const view = await setupReordering(false);
+    expect(view.container.querySelectorAll(".drag-handle")).toHaveLength(0);
+    expect(view.queryByRole("button", { name: "Done" })).toBeNull();
+
+    const categoryBar = view.container.querySelector(
+      'section[aria-label="Skills"] .category-bar'
+    ) as HTMLElement;
+    const menuEvent = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 40,
+      clientY: 40,
+    });
+    categoryBar.dispatchEvent(menuEvent);
+    expect(menuEvent.defaultPrevented).toBe(true);
+    expect(await view.findByRole("menuitem", { name: "Manage categories" })).toBeDefined();
+    await fireEvent.click(view.getByRole("menuitem", { name: "Edit" }));
+
+    expect(view.container.querySelectorAll(".drag-handle").length).toBeGreaterThan(0);
+    expect(view.getByRole("button", { name: /Drag to reorder Instructions;/ })).toBeDefined();
+    expect(view.getByRole("button", { name: /Drag to reorder Uncategorized;/ })).toBeDefined();
+    expect(view.getByRole("button", { name: /Drag to reorder Team skills;/ })).toBeDefined();
+    expect(view.getByRole("button", { name: /Drag to reorder Loose rule;/ })).toBeDefined();
+    expect(view.getByRole("button", { name: "Done" })).toBeDefined();
+
+    await fireEvent.click(view.getByRole("button", { name: "Done" }));
+    expect(view.container.querySelectorAll(".drag-handle")).toHaveLength(0);
+  });
+
+  it("opens a context menu on categorized and uncategorized rules and exits edit mode with Escape", async () => {
+    const view = await setupReordering(false);
+    const categorizedCard = view.getByRole("article", { name: "Team skills" });
+    await fireEvent.contextMenu(categorizedCard, { clientX: 50, clientY: 50 });
+    expect(await view.findByRole("menuitem", { name: "Edit rule" })).toBeDefined();
+    expect(view.getByRole("menuitem", { name: "Duplicate" })).toBeDefined();
+    expect(view.getByRole("menuitem", { name: "Delete" })).toBeDefined();
+    await fireEvent.click(view.getByRole("menuitem", { name: "Edit" }));
+    expect(view.getByRole("button", { name: /Drag to reorder Team skills;/ })).toBeDefined();
+
+    await fireEvent.keyDown(window, { key: "Escape" });
+    expect(view.container.querySelectorAll(".drag-handle")).toHaveLength(0);
+
+    const uncategorizedCard = view.getByRole("article", { name: "Loose rule" });
+    await fireEvent.contextMenu(uncategorizedCard, { clientX: 50, clientY: 50 });
+    await fireEvent.click(await view.findByRole("menuitem", { name: "Edit" }));
+    expect(view.getByRole("button", { name: /Drag to reorder Loose rule;/ })).toBeDefined();
+
+    await fireEvent.contextMenu(uncategorizedCard, { clientX: 50, clientY: 50 });
+    await fireEvent.click(await view.findByRole("menuitem", { name: "Edit rule" }));
+    expect(appState.ruleEditor.open).toBe(true);
+    expect(appState.ruleEditor.rule?.id).toBe("r4");
+    appState.closeRuleEditor();
+  });
+
+  it("opens the category settings drawer from the category context menu", async () => {
+    const view = await setupReordering(false);
+    const categoryBar = view.container.querySelector(
+      'section[aria-label="Skills"] .category-bar'
+    ) as HTMLElement;
+    await fireEvent.contextMenu(categoryBar, { clientX: 40, clientY: 40 });
+    await fireEvent.click(await view.findByRole("menuitem", { name: "Manage categories" }));
+    expect(await view.findByRole("dialog", { name: "Rule categories" })).toBeDefined();
+  });
 
   function pointerEvent(target: Element | Window, type: string, x: number, y: number) {
     const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: y });
@@ -247,7 +322,7 @@ describe("Rules search", () => {
       [...view.container.querySelectorAll("section.category")].map((node) =>
         node.getAttribute("aria-label")
       )
-    ).toEqual(["Skills", "Instructions"]);
+    ).toEqual(["Skills", "Instructions", "Uncategorized"]);
     expect(JSON.parse(localStorage.getItem("agentsync_category_order:C:/repo") ?? "[]")[0]).toBe(
       "skill"
     );
@@ -276,6 +351,7 @@ describe("Rules search", () => {
     expect(preview.style.getPropertyValue("--category-color")).toContain("--category-purple");
     expect(Number(source.style.order)).toBeGreaterThan(Number(target.style.order));
     await fireEvent.keyDown(window, { key: "Escape" });
+    expect(view.getByRole("button", { name: /Drag to reorder Team skills;/ })).toBeDefined();
     expect(localStorage.getItem("agentsync_rule_order:C:/repo")).toBeNull();
     expect(document.querySelector(".rule-drag-preview")).toBeNull();
     expect(document.documentElement.classList.contains("rules-dragging")).toBe(false);

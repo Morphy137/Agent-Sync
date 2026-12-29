@@ -87,7 +87,9 @@ describe("BackupsModal.svelte", () => {
     await fireEvent.click(await findByText(/Before a sync/));
 
     await fireEvent.click(getByText("Restore all"));
-    expect(getByText(/Restore 2 files to C:\/Users\/me\/\.claude/)).toBeTruthy();
+    const confirmText = getByText(/Restore 2 files to ~\/\.claude/);
+    expect(confirmText).toBeTruthy();
+    expect(confirmText.getAttribute("title")).toBe("C:/Users/me/.claude");
     expect(getByText(/backed up first/)).toBeTruthy();
     expect(mockApi.restoreBackup).not.toHaveBeenCalled();
 

@@ -1,0 +1,16 @@
+{
+  "errors": {
+    "config_unreadable": "No se pudo leer el archivo de configuración: {path}. No se reemplazó nada.",
+    "state_unreadable": "No se pudo leer el historial de sincronización: {path}. No se reemplazó nada.",
+    "sync_partial": "No se pudieron sincronizar algunos destinos: {details}"
+  },
+  "load_warnings": {
+    "config_unreadable": "Tu archivo de configuración está dañado, así que AgentSync usa los últimos ajustes conocidos o los predeterminados ({path}).",
+    "state_unreadable": "Tu historial de sincronización está dañado, así que AgentSync puede pedirte revisar archivos otra vez ({path}).",
+    "copy": "Se guardó una copia en {backup}."
+  },
+  "sync_failures": {
+    "summary": "No se pudieron sincronizar algunos destinos: {details}",
+    "item": "{name} ({path}): {reason}"
+  }
+}

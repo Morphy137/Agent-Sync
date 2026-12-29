@@ -5,6 +5,7 @@
   import { api } from "../../api";
   import { t } from "../../i18n";
   import { appState } from "../../stores/appState.svelte";
+  import Accordion from "../Accordion.svelte";
   import Button from "../Button.svelte";
   import Input from "../Input.svelte";
   import SegmentedControl from "../SegmentedControl.svelte";
@@ -19,10 +20,12 @@
     hasRoot: boolean;
     /** Whether the current single source is a folder (from detection). */
     sourceIsFolder?: boolean;
+    /** Validation message, linked to the source tabs. */
+    error?: string;
     onchange: (source: rules.Source) => void;
   }
 
-  let { value, hasRoot, sourceIsFolder = false, onchange }: Props = $props();
+  let { value, hasRoot, sourceIsFolder = false, error, onchange }: Props = $props();
 
   function initialTab(): SourceOrigin {
     if (value?.origin === "local" || value?.origin === "subscription") return value.origin;
@@ -221,6 +224,7 @@
     size="sm"
     options={tabOptions}
     value={tab}
+    {error}
     onchange={(v) => (tab = v as SourceOrigin)}
   />
 
@@ -264,23 +268,25 @@
             {#if importOpen}<ChevronDown size={14} />{:else}<ChevronRight size={14} />{/if}
             <span>{t("rules.source.import_title")}</span>
           </button>
-          {#if importOpen}
-            <p class="tab-note">{t("rules.source.import_hint")}</p>
-            <div class="import-row">
-              <div class="import-input">
-                <Input
-                  label={t("rules.source.import_dir_label")}
-                  value={importDir}
-                  placeholder={t("rules.source.import_dir_placeholder")}
-                  oninput={(v) => (importDir = v)}
-                />
+          <Accordion open={importOpen}>
+            <div class="import-body">
+              <p class="tab-note">{t("rules.source.import_hint")}</p>
+              <div class="import-row">
+                <div class="import-input">
+                  <Input
+                    label={t("rules.source.import_dir_label")}
+                    value={importDir}
+                    placeholder={t("rules.source.import_dir_placeholder")}
+                    oninput={(v) => (importDir = v)}
+                  />
+                </div>
+                <Button size="sm" loading={importing} disabled={importing} onclick={importIntoRepo}>
+                  <FolderInput size={14} />
+                  <span>{t("rules.source.import_button")}</span>
+                </Button>
               </div>
-              <Button size="sm" loading={importing} disabled={importing} onclick={importIntoRepo}>
-                <FolderInput size={14} />
-                <span>{t("rules.source.import_button")}</span>
-              </Button>
             </div>
-          {/if}
+          </Accordion>
         </div>
       {/if}
     </div>
@@ -352,10 +358,16 @@
     gap: var(--space-2);
   }
 
-  .import-box {
+  .import-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    padding-top: var(--space-2);
+  }
+
+  .import-box {
+    display: flex;
+    flex-direction: column;
   }
 
   .import-toggle {

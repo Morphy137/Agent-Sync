@@ -94,6 +94,17 @@ describe("SettingsDrawer.svelte", () => {
     expect(getByRole("button", { name: "Restore defaults" })).toBeDefined();
   });
 
+  it("can reopen agent setup from settings without installing integrations", async () => {
+    appState.agentSetupOpen = false;
+    appState.agentScan = { candidates: [], completed: true } as any;
+    const { getByRole, onclose } = renderDrawer();
+    await fireEvent.click(getByRole("button", { name: "Set up agents" }));
+    await waitFor(() => expect(appState.agentSetupOpen).toBe(true));
+    expect(appState.agentScan).toBeNull();
+    expect(onclose).toHaveBeenCalled();
+    appState.agentSetupOpen = false;
+  });
+
   it("saves language and theme right away and keeps them applied", async () => {
     const { getByText } = renderDrawer();
 
@@ -266,7 +277,7 @@ describe("SettingsDrawer.svelte", () => {
   });
 
   describe("background options", () => {
-    const AUTO_APPLY = "Apply subscription updates automatically";
+    const AUTO_APPLY = "Auto-apply subscription updates";
     const CLOSE_TO_TRAY = "Keep running in the system tray";
     const START_WITH_WINDOWS = "Start with Windows";
 
@@ -323,19 +334,26 @@ describe("SettingsDrawer.svelte", () => {
       mockApi.getStartupStatus.mockResolvedValue({ supported: false, enabled: false });
       const { getByRole, findByText } = renderDrawer();
 
-      expect(await findByText("Not available in development builds.")).toBeDefined();
       const startup = getByRole("switch", { name: START_WITH_WINDOWS }) as HTMLButtonElement;
-      expect(startup.disabled).toBe(true);
+      await waitFor(() => expect(startup.disabled).toBe(true));
+      const bgSection = getByRole("switch", { name: AUTO_APPLY }).closest("section")!;
+      await fireEvent.click(bgSection.querySelector<HTMLButtonElement>(".help-trigger")!);
+      expect(await findByText("Not available in development builds.")).toBeDefined();
       await fireEvent.click(startup);
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(mockApi.updateSettings).not.toHaveBeenCalled();
     });
 
     it("explain what the startup entry does with the tray on or off", async () => {
-      const { getByRole, getByText } = renderDrawer();
+      const { getByRole, getByText, findByText } = renderDrawer();
+      const bgSection = getByRole("switch", { name: AUTO_APPLY }).closest("section")!;
+      const helpBtn = bgSection.querySelector<HTMLButtonElement>(".help-trigger")!;
+      await fireEvent.click(helpBtn);
       expect(getByText("Starts minimized when you sign in.")).toBeDefined();
+      await fireEvent.click(helpBtn);
       await fireEvent.click(getByRole("switch", { name: CLOSE_TO_TRAY }));
-      expect(getByText("Starts hidden in the tray when you sign in.")).toBeDefined();
+      await fireEvent.click(helpBtn);
+      expect(await findByText("Starts hidden in the system tray when you sign in.")).toBeDefined();
     });
   });
 
@@ -343,5 +361,21 @@ describe("SettingsDrawer.svelte", () => {
     const { getByRole } = renderDrawer();
     await fireEvent.click(getByRole("button", { name: "Star on GitHub" }));
     expect(mockApi.openURL).toHaveBeenCalledWith("https://github.com/Morphy137/Agent-Sync");
+  });
+
+  it("hides the settings drawer while the more themes modal is open and restores it on close", async () => {
+    const { getByRole, getAllByRole } = renderDrawer();
+    await fireEvent.click(getByRole("button", { name: "More" }));
+    await waitFor(() => {
+      const dialogs = getAllByRole("dialog");
+      expect(dialogs).toHaveLength(1);
+      expect(dialogs[0].textContent).toContain("Themes");
+    });
+    await fireEvent.click(getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      const dialogs = getAllByRole("dialog");
+      expect(dialogs).toHaveLength(1);
+      expect(dialogs[0].textContent).toContain("Settings");
+    });
   });
 });

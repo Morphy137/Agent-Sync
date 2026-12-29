@@ -4,7 +4,6 @@
   import { t, setLocale } from "../i18n";
   import { applyTheme } from "../theme/theme";
   import Drawer from "./Drawer.svelte";
-  import Card from "./Card.svelte";
   import Button from "./Button.svelte";
   import Select from "./Select.svelte";
   import Input from "./Input.svelte";
@@ -17,16 +16,19 @@
   import ThemePicker from "./ThemePicker.svelte";
   import CategorySettings from "./rules/CategorySettings.svelte";
   import ChangelogModal from "./ChangelogModal.svelte";
-  import { Star, Sparkles, GraduationCap } from "@lucide/svelte";
+  import HelpPopover, { type HelpCase } from "./HelpPopover.svelte";
+  import { Star, ScrollText, GraduationCap } from "@lucide/svelte";
   import { api } from "../api";
+  import { formatDisplayPath } from "../formatPath";
   import { updateState } from "../stores/updates.svelte";
 
   interface Props {
     open: boolean;
     onclose: () => void;
+    onconnectRemote?: () => void;
   }
 
-  let { open, onclose }: Props = $props();
+  let { open, onclose, onconnectRemote }: Props = $props();
 
   /** Wait after the last keystroke before free-text and numeric settings are saved. */
   const AUTOSAVE_DEBOUNCE_MS = 600;
@@ -38,6 +40,7 @@
   let backupsOpen = $state(false);
   let changelogOpen = $state(false);
   let restoreModalOpen = $state(false);
+  let moreThemesOpen = $state(false);
 
   /** Project page; starring it helps others find AgentSync. */
   const PROJECT_URL = "https://github.com/Morphy137/Agent-Sync";
@@ -73,9 +76,61 @@
   let rootPath = $state<string>("");
   let confirmRootModalOpen = $state(false);
 
+  /** Hide the drawer while any sub-dialog is open so overlays never stack. */
+  const hasSubModal = $derived(
+    exclusionsOpen ||
+      backupsOpen ||
+      changelogOpen ||
+      confirmRootModalOpen ||
+      restoreModalOpen ||
+      moreThemesOpen
+  );
+  const drawerOpen = $derived(open && !hasSubModal);
+
   const retentionInvalid = $derived(
     !Number.isInteger(backupRetention) || backupRetention < MIN_BACKUP_RETENTION
   );
+
+  const backgroundHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.settings.auto_apply_label"),
+      description: t("help.settings.auto_apply_desc"),
+    },
+    {
+      label: t("help.settings.close_to_tray_label"),
+      description: t("help.settings.close_to_tray_desc"),
+    },
+    {
+      label: startupSupported
+        ? closeToTray
+          ? t("help.settings.start_tray_label")
+          : t("help.settings.start_window_label")
+        : t("help.settings.start_unavailable_label"),
+      description: startupSupported
+        ? closeToTray
+          ? t("help.settings.start_tray_desc")
+          : t("help.settings.start_window_desc")
+        : t("help.settings.start_unavailable_desc"),
+    },
+  ]);
+
+  const backupsHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.settings.backups_when_label"),
+      description: t("help.settings.backups_when_desc"),
+    },
+    {
+      label: t("help.settings.backups_retention_label"),
+      description: t("help.settings.backups_retention_desc"),
+    },
+  ]);
+
+  const repositoryHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.settings.git_identity_label"),
+      description: t("help.settings.git_identity_desc"),
+    },
+  ]);
 
   let wasOpen = false;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -330,255 +385,270 @@
   }
 </script>
 
-<Drawer {open} title={t("settings.title")} onclose={handleClose}>
+<Drawer open={drawerOpen} title={t("settings.title")} onclose={handleClose}>
   <div class="settings-sections">
     <!-- 1. Appearance -->
-    <Card padding="md">
-      <div class="section-block">
-        <h3 class="section-heading">{t("settings.section_appearance")}</h3>
+    <section class="settings-section">
+      <h3 class="section-heading">{t("settings.section_appearance")}</h3>
 
-        <ThemePicker value={theme} onchange={handleThemeChange} />
+      <ThemePicker
+        value={theme}
+        onchange={handleThemeChange}
+        onopenMore={() => (moreThemesOpen = true)}
+      />
 
-        <SegmentedControl
-          label={t("settings.language_label")}
-          value={language}
-          options={[
-            { value: "system", label: t("settings.language_system") },
-            { value: "en", label: t("settings.language_en") },
-            { value: "es", label: t("settings.language_es") },
-          ]}
-          onchange={handleLanguageChange}
-        />
-      </div>
-    </Card>
+      <SegmentedControl
+        label={t("settings.language_label")}
+        value={language}
+        options={[
+          { value: "system", label: t("settings.language_system") },
+          { value: "en", label: t("settings.language_en") },
+          { value: "es", label: t("settings.language_es") },
+        ]}
+        onchange={handleLanguageChange}
+      />
+    </section>
 
-    <Card padding="md">
-      <div class="section-block">
-        <h3 class="section-heading">{t("rules.categories.title")}</h3>
-        <CategorySettings {open} />
-      </div>
-    </Card>
+    <section class="settings-section">
+      <h3 class="section-heading">{t("rules.categories.title")}</h3>
+      <CategorySettings {open} />
+    </section>
 
     <!-- 2. Synchronization -->
-    <Card padding="md">
-      <div class="section-block">
-        <h3 class="section-heading">{t("settings.section_sync")}</h3>
+    <section class="settings-section">
+      <h3 class="section-heading">{t("settings.section_sync")}</h3>
 
-        <Select
-          label={t("settings.check_interval_label")}
-          value={checkInterval}
-          options={[
-            { value: 0, label: t("settings.interval_disabled") },
-            { value: 1, label: t("settings.interval_one_minute") },
-            { value: 5, label: t("settings.interval_minutes", { count: 5 }) },
-            { value: 15, label: t("settings.interval_minutes", { count: 15 }) },
-            { value: 30, label: t("settings.interval_minutes", { count: 30 }) },
-          ]}
-          onchange={handleIntervalChange}
-        />
+      <Select
+        label={t("settings.check_interval_label")}
+        value={checkInterval}
+        options={[
+          { value: 0, label: t("settings.interval_disabled") },
+          { value: 1, label: t("settings.interval_one_minute") },
+          { value: 5, label: t("settings.interval_minutes", { count: 5 }) },
+          { value: 15, label: t("settings.interval_minutes", { count: 15 }) },
+          { value: 30, label: t("settings.interval_minutes", { count: 30 }) },
+        ]}
+        onchange={handleIntervalChange}
+      />
 
-        <Switch
-          label={t("settings.confirm_before_sync_label")}
-          checked={confirmBeforeSync}
-          onchange={handleConfirmBeforeSyncChange}
-        />
-      </div>
-    </Card>
+      <Switch
+        label={t("settings.confirm_before_sync_label")}
+        checked={confirmBeforeSync}
+        onchange={handleConfirmBeforeSyncChange}
+      />
+    </section>
 
     <!-- Background -->
-    <Card padding="md">
-      <div class="section-block">
+    <section class="settings-section">
+      <div class="section-heading-row">
         <h3 class="section-heading">{t("settings.section_background")}</h3>
-
-        <Switch
-          label={t("settings.auto_apply_label")}
-          checked={autoApplyUpdates}
-          onchange={handleAutoApplyChange}
-        />
-        <p class="field-hint">{t("settings.auto_apply_hint")}</p>
-
-        <Switch
-          label={t("settings.close_to_tray_label")}
-          checked={closeToTray}
-          onchange={handleCloseToTrayChange}
-        />
-        <p class="field-hint">{t("settings.close_to_tray_hint")}</p>
-
-        <Switch
-          label={t("settings.start_with_windows_label")}
-          checked={startWithWindows}
-          disabled={!startupSupported}
-          onchange={handleStartWithWindowsChange}
-        />
-        <p class="field-hint">
-          {startupSupported
-            ? t(
-                closeToTray
-                  ? "settings.start_with_windows_hint_tray"
-                  : "settings.start_with_windows_hint_window"
-              )
-            : t("settings.start_with_windows_unavailable")}
-        </p>
+        <HelpPopover title={t("help.settings.background_title")} items={backgroundHelpItems} />
       </div>
-    </Card>
+
+      <Switch
+        label={t("settings.auto_apply_label")}
+        checked={autoApplyUpdates}
+        onchange={handleAutoApplyChange}
+      />
+
+      <Switch
+        label={t("settings.close_to_tray_label")}
+        checked={closeToTray}
+        onchange={handleCloseToTrayChange}
+      />
+
+      <Switch
+        label={t("settings.start_with_windows_label")}
+        checked={startWithWindows}
+        disabled={!startupSupported}
+        onchange={handleStartWithWindowsChange}
+      />
+    </section>
 
     <!-- 3. Backups -->
-    <Card padding="md">
-      <div class="section-block">
+    <section class="settings-section">
+      <div class="section-heading-row">
         <h3 class="section-heading">{t("settings.section_backups")}</h3>
+        <HelpPopover title={t("help.settings.backups_title")} items={backupsHelpItems} />
+      </div>
 
-        <PathField
-          label={t("settings.backup_path_label")}
-          value={backupPath}
-          mode="backup"
-          allowCreate={true}
-          onchange={handleBackupPathChange}
-        />
+      <PathField
+        label={t("settings.backup_path_label")}
+        value={backupPath}
+        mode="backup"
+        allowCreate={true}
+        onchange={handleBackupPathChange}
+      />
 
-        <Input
-          label={t("settings.backup_retention_label")}
-          type="number"
-          value={backupRetention}
-          oninput={handleRetentionInput}
-        />
-        {#if retentionInvalid}
-          <p class="field-error" role="alert">{t("settings.retention_invalid")}</p>
-        {/if}
+      <Input
+        label={t("settings.backup_retention_label")}
+        type="number"
+        value={backupRetention}
+        oninput={handleRetentionInput}
+      />
+      {#if retentionInvalid}
+        <p class="field-error" role="alert">{t("settings.retention_invalid")}</p>
+      {/if}
 
-        <p class="field-hint">{t("backups.section_hint")}</p>
+      <div>
         <Button variant="secondary" size="sm" onclick={() => (backupsOpen = true)}>
           {t("backups.open_button")}
         </Button>
       </div>
-    </Card>
+    </section>
 
     <!-- 4. Repository -->
     {#if appState.config?.rootPath}
-      <Card padding="md">
-        <div class="section-block">
+      <section class="settings-section">
+        <div class="section-heading-row">
           <h3 class="section-heading">{t("settings.section_repository")}</h3>
+          <HelpPopover title={t("help.settings.repository_title")} items={repositoryHelpItems} />
+        </div>
 
-          <PathField
-            label={t("settings.root_path_label")}
-            value={rootPath}
-            mode="root"
-            allowCreate={false}
-            onchange={handleRootPathChange}
+        <PathField
+          label={t("settings.root_path_label")}
+          value={rootPath}
+          mode="root"
+          allowCreate={false}
+          onchange={handleRootPathChange}
+        />
+
+        <div class="remote-field">
+          <span class="remote-label">{t("settings.remote_url_label")}</span>
+          <div class="remote-row">
+            <span class="remote-value" title={appState.gitInfo?.remoteUrl || ""}>
+              {appState.gitInfo?.remoteUrl || t("settings.remote_not_connected")}
+            </span>
+            {#if onconnectRemote}
+              <Button
+                variant="secondary"
+                size="sm"
+                onclick={() => {
+                  void saveNow().then(() => onconnectRemote());
+                }}
+              >
+                {appState.gitInfo?.remoteUrl
+                  ? t("settings.remote_change_button")
+                  : t("settings.remote_connect_button")}
+              </Button>
+            {/if}
+          </div>
+        </div>
+
+        {#if appState.gitInfo?.isRepo}
+          <Input
+            label={t("settings.git_name_label")}
+            placeholder={t("settings.git_name_placeholder")}
+            value={gitUserName}
+            oninput={(v) => {
+              gitUserName = v;
+              saveDebounced();
+            }}
           />
 
-          {#if appState.gitInfo?.isRepo}
-            <Input
-              label={t("settings.remote_url_label")}
-              value={appState.gitInfo.remoteUrl || "—"}
-              disabled={true}
-            />
+          <Input
+            label={t("settings.git_email_label")}
+            placeholder={t("settings.git_email_placeholder")}
+            value={gitUserEmail}
+            oninput={(v) => {
+              gitUserEmail = v;
+              saveDebounced();
+            }}
+          />
 
-            <Input
-              label={t("settings.git_name_label")}
-              placeholder={t("settings.git_name_placeholder")}
-              value={gitUserName}
-              oninput={(v) => {
-                gitUserName = v;
-                saveDebounced();
-              }}
-            />
-
-            <Input
-              label={t("settings.git_email_label")}
-              placeholder={t("settings.git_email_placeholder")}
-              value={gitUserEmail}
-              oninput={(v) => {
-                gitUserEmail = v;
-                saveDebounced();
-              }}
-            />
-            <p class="field-hint">{t("settings.git_identity_hint")}</p>
-
+          <div>
             <Button variant="secondary" size="sm" onclick={() => (exclusionsOpen = true)}>
               {t("exclusions.open_button")}
             </Button>
-          {/if}
-        </div>
-      </Card>
+          </div>
+        {/if}
+      </section>
     {/if}
 
     <!-- 5. Help -->
-    <Card padding="md">
-      <div class="section-block">
-        <div class="help-heading">
-          <h3 class="section-heading">{t("settings.section_help")}</h3>
-          {#if appVersion}
-            <span class="app-version">{t("settings.app_version", { version: appVersion })}</span>
-          {/if}
-        </div>
-        <div class="update-row">
-          <div class="update-text">
-            <span class="update-title">
-              {updateState.available
-                ? t("updates.available_title", {
-                    version: updateState.status?.release?.version ?? "",
-                  })
-                : t(`updates.mode.${installMode}`)}
-            </span>
-            {#if updateState.info?.dataDir}
-              <span class="update-path" title={updateState.info.dataDir}>
-                {t("updates.data_dir", { path: updateState.info.dataDir })}
-              </span>
-            {/if}
-          </div>
-          {#if updateState.available}
-            <Button
-              variant="primary"
-              size="sm"
-              loading={updateState.installing}
-              disabled={updateState.installing}
-              onclick={() => updateState.install(toast)}
-            >
-              {updateState.canAutoInstall ? t("updates.install") : t("updates.download")}
-            </Button>
-          {:else}
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={updateState.checking}
-              disabled={updateState.checking}
-              onclick={() => updateState.check(true, toast)}
-            >
-              {t("updates.check_now")}
-            </Button>
-          {/if}
-        </div>
-        <Switch
-          label={t("updates.auto_check")}
-          checked={checkUpdates}
-          onchange={handleCheckUpdatesChange}
-        />
-
-        <div class="help-actions">
-          <Button variant="secondary" size="sm" onclick={() => (changelogOpen = true)}>
-            <Sparkles size={14} />
-            <span>{t("settings.whats_new")}</span>
-          </Button>
-          <Button variant="secondary" size="sm" onclick={handleReplayTutorial}>
-            <GraduationCap size={14} />
-            <span>{t("settings.replay_tutorial")}</span>
-          </Button>
-        </div>
-
-        <button
-          type="button"
-          class="star-card"
-          aria-label={t("settings.star_github")}
-          onclick={() => api.openURL(PROJECT_URL)}
-        >
-          <span class="star-icon" aria-hidden="true"><Star size={18} /></span>
-          <span class="star-text">
-            <span class="star-title">{t("settings.star_github")}</span>
-            <span class="star-desc">{t("settings.star_github_desc")}</span>
-          </span>
-        </button>
+    <section class="settings-section">
+      <div class="help-heading">
+        <h3 class="section-heading">{t("settings.section_help")}</h3>
+        {#if appVersion}
+          <span class="app-version">{t("settings.app_version", { version: appVersion })}</span>
+        {/if}
       </div>
-    </Card>
+      <div class="update-row">
+        <div class="update-text">
+          <span class="update-title">
+            {updateState.available
+              ? t("updates.available_title", {
+                  version: updateState.status?.release?.version ?? "",
+                })
+              : t(`updates.mode.${installMode}`)}
+          </span>
+          {#if updateState.info?.dataDir}
+            <span class="update-path" title={updateState.info.dataDir}>
+              {t("updates.data_dir", {
+                path: formatDisplayPath(updateState.info.dataDir, appState.config),
+              })}
+            </span>
+          {/if}
+        </div>
+        {#if updateState.available}
+          <Button
+            variant="primary"
+            size="sm"
+            loading={updateState.installing}
+            disabled={updateState.installing}
+            onclick={() => updateState.install(toast)}
+          >
+            {updateState.canAutoInstall ? t("updates.install") : t("updates.download")}
+          </Button>
+        {:else}
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={updateState.checking}
+            disabled={updateState.checking}
+            onclick={() => updateState.check(true, toast)}
+          >
+            {t("updates.check_now")}
+          </Button>
+        {/if}
+      </div>
+      <Switch
+        label={t("updates.auto_check")}
+        checked={checkUpdates}
+        onchange={handleCheckUpdatesChange}
+      />
+
+      <div class="help-actions">
+        <Button variant="secondary" size="sm" onclick={async () => {
+          await saveNow();
+          appState.openAgentSetup();
+          onclose();
+        }}>
+          <span>{t("agent_setup.open")}</span>
+        </Button>
+        <Button variant="secondary" size="sm" onclick={() => (changelogOpen = true)}>
+          <ScrollText size={14} />
+          <span>{t("settings.whats_new")}</span>
+        </Button>
+        <Button variant="secondary" size="sm" onclick={handleReplayTutorial}>
+          <GraduationCap size={14} />
+          <span>{t("settings.replay_tutorial")}</span>
+        </Button>
+      </div>
+
+      <button
+        type="button"
+        class="star-card"
+        aria-label={t("settings.star_github")}
+        onclick={() => api.openURL(PROJECT_URL)}
+      >
+        <span class="star-icon" aria-hidden="true"><Star size={18} /></span>
+        <span class="star-text">
+          <span class="star-title">{t("settings.star_github")}</span>
+          <span class="star-desc">{t("settings.star_github_desc")}</span>
+        </span>
+      </button>
+    </section>
 
     <div class="footer-actions">
       <Button variant="secondary" onclick={() => (restoreModalOpen = true)}>
@@ -591,6 +661,21 @@
 <BackupsModal open={backupsOpen} onclose={() => (backupsOpen = false)} />
 <GitignoreModal open={exclusionsOpen} onclose={() => (exclusionsOpen = false)} />
 <ChangelogModal open={changelogOpen} onclose={() => (changelogOpen = false)} />
+
+<Modal
+  open={moreThemesOpen}
+  title={t("settings.themes_more_title")}
+  onclose={() => (moreThemesOpen = false)}
+>
+  <ThemePicker
+    variant="grid"
+    value={theme}
+    onchange={(id) => {
+      handleThemeChange(id);
+      moreThemesOpen = false;
+    }}
+  />
+</Modal>
 
 <Modal
   open={confirmRootModalOpen}
@@ -632,29 +717,69 @@
   .settings-sections {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
   }
 
-  .section-block {
+  .settings-section {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    padding: var(--space-5) 0;
+  }
+
+  .settings-section:first-child {
+    padding-top: 0;
+  }
+
+  .settings-section + .settings-section {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .section-heading-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
   }
 
   .section-heading {
     margin: 0;
-    font-size: var(--text-xs);
+    font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    color: var(--ink);
   }
 
-  .field-hint {
-    margin: calc(var(--space-2) * -1) 0 0;
+  .remote-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .remote-label {
     font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
     color: var(--text-muted);
-    line-height: 1.5;
+  }
+
+  .remote-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--surface-sunken);
+    box-shadow: var(--sunken);
+    min-width: 0;
+  }
+
+  .remote-value {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .help-heading {

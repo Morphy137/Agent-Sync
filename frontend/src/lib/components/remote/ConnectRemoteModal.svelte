@@ -2,7 +2,6 @@
   import { untrack } from "svelte";
   import {
     CircleCheck,
-    FolderCheck,
     GitBranch,
     History,
     ListChecks,
@@ -15,6 +14,7 @@
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
   import Input from "../Input.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import { isValidRemoteUrl } from "./remoteUrl";
   import { reportError } from "./reportError";
   import { changeStatusLabel, classifyGitStatus } from "./repoChanges";
@@ -40,6 +40,16 @@
   const canSubmit = $derived(trimmedUrl.length > 0 && !urlInvalid && !connecting);
   const folderIsRepo = $derived(appState.gitInfo?.isRepo ?? false);
   const localChanges = $derived(result?.localChanges ?? []);
+
+  const dirty = $derived(
+    result === null && !connecting && trimmedUrl !== (appState.gitInfo?.remoteUrl ?? "").trim()
+  );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.connect_remote.files_label"), description: t("help.connect_remote.files_desc") },
+    { label: t("help.connect_remote.backup_label"), description: t("help.connect_remote.backup_desc") },
+    { label: t("help.connect_remote.review_label"), description: t("help.connect_remote.review_desc") },
+    { label: t("help.connect_remote.url_label"), description: t("help.connect_remote.url_desc") },
+  ]);
 
   $effect(() => {
     if (!open) return;
@@ -68,7 +78,7 @@
   }
 </script>
 
-<Modal {open} title={t("remote.connect.title")} {onclose}>
+<Modal {open} title={t("remote.connect.title")} {dirty} {onclose}>
   {#if result}
     <div class="result" aria-live="polite">
       <div class="result-head">
@@ -103,7 +113,10 @@
       {#if localChanges.length > 0}
         <section class="changes" aria-labelledby="connect-local-changes-title">
           <h3 id="connect-local-changes-title" class="changes-title">
-            {t(`remote.connect.local_changes_title_${localChanges.length === 1 ? "one" : "other"}`, { count: localChanges.length })}
+            {t(
+              `remote.connect.local_changes_title_${localChanges.length === 1 ? "one" : "other"}`,
+              { count: localChanges.length }
+            )}
           </h3>
           <p class="muted">{t("remote.connect.local_changes_hint")}</p>
           <ul class="change-list">
@@ -134,24 +147,12 @@
     </div>
   {:else}
     <form class="connect-form" onsubmit={handleSubmit} novalidate>
-      <p class="intro">
-        {folderIsRepo ? t("remote.connect.intro_repo") : t("remote.connect.intro_not_repo")}
-      </p>
-
-      <ul class="guarantees">
-        <li>
-          <FolderCheck size={15} />
-          <span>{t("remote.connect.point_keep_files")}</span>
-        </li>
-        <li>
-          <ListChecks size={15} />
-          <span>{t("remote.connect.point_review")}</span>
-        </li>
-        <li>
-          <History size={15} />
-          <span>{t("remote.connect.point_backup_branch")}</span>
-        </li>
-      </ul>
+      <div class="intro-row">
+        <p class="intro">
+          {folderIsRepo ? t("remote.connect.intro_repo") : t("remote.connect.intro_not_repo")}
+        </p>
+        <HelpPopover title={t("help.connect_remote.title")} items={helpItems} align="end" />
+      </div>
 
       <Input
         label={t("remote.url.label")}
@@ -160,9 +161,9 @@
         disabled={connecting}
         oninput={(value) => (url = value)}
       />
-      <p class="hint" class:hint-error={urlInvalid} aria-live="polite">
-        {urlInvalid ? t("remote.url.invalid") : t("remote.url.hint")}
-      </p>
+      {#if urlInvalid}
+        <p class="hint hint-error" aria-live="polite">{t("remote.url.invalid")}</p>
+      {/if}
 
       {#if identityRetry}
         <p class="notice" role="status">
@@ -193,6 +194,13 @@
     gap: var(--space-4);
   }
 
+  .intro-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
   .intro {
     margin: 0;
     font-size: var(--text-sm);
@@ -200,7 +208,6 @@
     line-height: 1.55;
   }
 
-  .guarantees,
   .facts {
     list-style: none;
     margin: 0;
@@ -213,7 +220,6 @@
     border-radius: var(--radius-md);
   }
 
-  .guarantees li,
   .fact {
     display: flex;
     align-items: flex-start;
@@ -223,7 +229,6 @@
     line-height: 1.5;
   }
 
-  .guarantees li :global(svg),
   .fact :global(svg) {
     flex-shrink: 0;
     margin-top: 1px;
@@ -345,13 +350,8 @@
   .status-tag {
     flex-shrink: 0;
     min-width: 72px;
-    text-align: center;
-    font-size: 11px;
+    font-size: var(--text-xs);
     font-weight: var(--weight-medium);
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-xs);
-    background-color: var(--surface);
-    box-shadow: var(--elev-1);
     color: var(--text-muted);
   }
 

@@ -103,6 +103,13 @@ func (e *Engine) Resolve(all []rules.Rule, res Resolution) (*rules.Rule, string,
 		return nil, "", apperr.New(apperr.CollisionDetected).WithParam("ruleId", res.RuleID).WithParam("destId", res.DestID)
 	}
 
+	if err := checkReviewed(pair.SourceAbs, res.ExpectedSourceHash); err != nil {
+		return nil, "", err
+	}
+	if err := checkReviewed(pair.TargetAbs, res.ExpectedTargetHash); err != nil {
+		return nil, "", err
+	}
+
 	repoPath := ""
 	switch res.Choice {
 	case UseSource:
@@ -122,6 +129,21 @@ func (e *Engine) Resolve(all []rules.Rule, res Resolution) (*rules.Rule, string,
 		return nil, "", err
 	}
 	return nil, repoPath, nil
+}
+
+// checkReviewed refuses to continue when a file is no longer the version the user reviewed.
+func checkReviewed(abs string, expected *string) error {
+	if expected == nil {
+		return nil
+	}
+	side, err := DescribeFile("", "", abs)
+	if err != nil {
+		return err
+	}
+	if side.Hash != *expected {
+		return apperr.New(apperr.FileChanged).WithParam("path", abs)
+	}
+	return nil
 }
 
 func (e *Engine) keepLocal(all []rules.Rule, res Resolution) (*rules.Rule, string, error) {

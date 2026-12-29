@@ -37,10 +37,18 @@
   /* Page content grows with the window up to this width, so a maximized window uses its room. */
   --content-max-width: 1560px;
 
-  --duration-fast: 140ms;
-  --duration-normal: 200ms;
-  --easing-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-standard: var(--easing-out);
+  --motion-fast: 120ms;
+  --motion-popover: 160ms;
+  --motion-slide: 220ms;
+  --motion-overlay: 280ms;
+
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --duration-fast: var(--motion-fast);
+  --duration-normal: var(--motion-slide);
+  --easing-out: var(--ease-out-expo);
+  --ease-standard: var(--ease-out-expo);
 
   --win-close-hover-bg: #c42b1c;
   --win-close-hover-fg: #ffffff;
@@ -69,9 +77,14 @@
   --category-gray: #686873;
   --dot-ok: #2f8a5b;
   --dot-down: #3f6fc4;
-  --dot-up: #b07a1f;
+  --dot-up: #916010;
   --dot-conflict: #c0392f;
-  --dot-idle: #a0a0a6;
+  --dot-idle: #7a7a80;
+  /* Danger as text on any light surface, and as a solid fill with its own readable text color. */
+  --danger-text: #a8231c;
+  --danger-solid: #b3261e;
+  --danger-solid-hover: #9a1f19;
+  --danger-contrast: #ffffff;
 }
 
 [data-scheme="dark"] {
@@ -103,7 +116,11 @@
   --dot-down: #7aa2e8;
   --dot-up: #d9a84e;
   --dot-conflict: #e0675c;
-  --dot-idle: #6e6e78;
+  --dot-idle: #878791;
+  --danger-text: #f28b82;
+  --danger-solid: #e0675c;
+  --danger-solid-hover: #ec7a6f;
+  --danger-contrast: #1c0a08;
 }
 
 /* Values derived from the active theme colors. */
@@ -117,6 +134,11 @@
   --surface-hover: color-mix(in srgb, var(--ink) 5%, var(--surface));
   --success: var(--dot-ok);
   --warning: var(--dot-up);
-  --danger: var(--dot-conflict);
+  --danger: var(--danger-text);
   --danger-bg: color-mix(in srgb, var(--dot-conflict) 12%, transparent);
+  /* file comparison: a line tint and a stronger one for the words that differ (see themeContrast) */
+  --diff-del-line: color-mix(in oklab, var(--dot-conflict) 18%, var(--surface-sunken));
+  --diff-del-word: color-mix(in oklab, var(--dot-conflict) 40%, var(--surface-sunken));
+  --diff-add-line: color-mix(in oklab, var(--dot-ok) 18%, var(--surface-sunken));
+  --diff-add-word: color-mix(in oklab, var(--dot-ok) 40%, var(--surface-sunken));
 }

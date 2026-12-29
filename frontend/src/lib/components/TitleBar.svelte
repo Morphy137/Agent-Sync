@@ -7,9 +7,13 @@
     ArrowUpDown,
     TriangleAlert,
     CloudOff,
-    Settings,
+    CloudDownload,
+    Download,
+    Upload,
+    GitBranch,
+    FolderOpen,
     RefreshCw,
-    ChevronDown,
+    Settings,
     Minus,
     Square,
     Copy,
@@ -22,6 +26,7 @@
     Quit,
   } from "../../../wailsjs/runtime/runtime";
   import { appState } from "../stores/appState.svelte";
+  import { formatRootPath } from "../formatPath";
   import { t } from "../i18n";
   import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
@@ -31,13 +36,23 @@
   interface Props {
     onsync: () => void;
     oncheckRemote: () => void;
+    onconnectRemote?: () => void;
+    onreviewChanges?: () => void;
     onopenSettings: () => void;
     onchangeRoot: () => void;
     /** Notification bell rendered next to the settings button. */
     notifications?: Snippet;
   }
 
-  let { onsync, oncheckRemote, onopenSettings, onchangeRoot, notifications }: Props = $props();
+  let {
+    onsync,
+    oncheckRemote,
+    onconnectRemote,
+    onreviewChanges,
+    onopenSettings,
+    onchangeRoot,
+    notifications,
+  }: Props = $props();
 
   let isMaximised = $state(false);
   let isFocused = $state(true);
@@ -80,17 +95,24 @@
 
   const direction = $derived(appState.statusPlan?.direction || "idle");
   const hasRuleWork = $derived((appState.statusPlan?.rulesPending ?? 0) > 0);
+  const gitInfo = $derived(appState.gitInfo);
+  const isRepo = $derived(gitInfo ? gitInfo.isRepo : true);
+  const hasUpstream = $derived(Boolean(gitInfo?.isRepo && gitInfo?.hasUpstream));
+  const incomingCount = $derived(appState.statusPlan?.behind ?? 0);
   /** Repository files with local edits that Sync will commit (conflicts are among them). */
-  const pendingCount = $derived(appState.statusPlan?.commitPreview?.length ?? 0);
+  const localCount = $derived(appState.statusPlan?.commitPreview?.length ?? 0);
+  const syncCanRun = $derived(direction !== "idle" || hasRuleWork);
+  const syncTooltip = $derived(
+    !syncCanRun
+      ? t("titlebar.sync_tooltip_idle")
+      : hasUpstream
+        ? t("titlebar.sync_tooltip_remote")
+        : t("titlebar.sync_tooltip_local")
+  );
 
-  // Middle truncation for root path chip
-  const rootTruncated = $derived.by(() => {
-    const p = appState.config?.rootPath || "";
-    if (p.length <= 36) return p;
-    const head = p.slice(0, 16);
-    const tail = p.slice(-17);
-    return `${head}…${tail}`;
-  });
+  const rootDisplay = $derived(
+    appState.config?.rootPath ? formatRootPath(appState.config.rootPath, appState.config) : ""
+  );
 </script>
 
 <svelte:window
@@ -113,11 +135,11 @@
     </div>
 
     {#if appState.config?.rootPath}
-      <div class="no-drag" data-no-drag style="--wails-draggable:no-drag">
+      <div class="no-drag root-chip-wrap" data-no-drag style="--wails-draggable:no-drag">
         <Tooltip text={t("titlebar.change_root") + ": " + appState.config.rootPath}>
           <button type="button" class="root-chip" onclick={onchangeRoot}>
-            <span class="chip-label">{rootTruncated}</span>
-            <ChevronDown size={12} />
+            <FolderOpen size={13} />
+            <span class="chip-label">{rootDisplay}</span>
           </button>
         </Tooltip>
       </div>
@@ -126,43 +148,76 @@
 
   <div class="titlebar-right no-drag" data-no-drag style="--wails-draggable:no-drag">
     {#if appState.config?.rootPath}
-      <IconButton
-        label={t("titlebar.check_remote")}
-        disabled={appState.isChecking || appState.isSyncing}
-        onclick={oncheckRemote}
-      >
-        <span class="check-icon" class:spinning={appState.isChecking}>
-          <RefreshCw size={16} />
-        </span>
-      </IconButton>
-
-      <Button
-        variant="primary"
-        size="sm"
-        disabled={(direction === "idle" && !hasRuleWork) || appState.isSyncing}
-        loading={appState.isSyncing}
-        onclick={onsync}
-      >
-        <span class="sync-icon" class:conflict-icon={direction === "conflict"}>
-          {#if direction === "down"}
-            <ArrowDown size={14} />
-          {:else if direction === "up"}
-            <ArrowUp size={14} />
-          {:else if direction === "both"}
-            <ArrowUpDown size={14} />
-          {:else if direction === "conflict"}
-            <TriangleAlert size={14} />
-          {:else if direction === "offline" || direction === "no_remote"}
+      {#if gitInfo && !isRepo && onconnectRemote}
+        <Tooltip text={t("titlebar.git_setup_tooltip")}>
+          <button type="button" class="status-action" onclick={onconnectRemote}>
+            <GitBranch size={14} />
+            <span>{t("titlebar.git_setup")}</span>
+          </button>
+        </Tooltip>
+      {:else if gitInfo && !hasUpstream && onconnectRemote}
+        <Tooltip text={t("titlebar.no_remote_tooltip")}>
+          <button type="button" class="status-action" onclick={onconnectRemote}>
             <CloudOff size={14} />
-          {:else}
-            <Check size={14} />
-          {/if}
-        </span>
-        <span>{t("titlebar.sync_button")}</span>
-        {#if pendingCount > 0}
-          <span class="badge">{pendingCount}</span>
+            <span>{t("titlebar.no_remote")}</span>
+          </button>
+        </Tooltip>
+      {:else}
+        {#if incomingCount > 0 && onreviewChanges}
+          <Tooltip text={t("titlebar.review_changes_tooltip")}>
+            <button type="button" class="status-action status-down" onclick={onreviewChanges}>
+              <Download size={14} />
+              <span>{t(`titlebar.remote_incoming_${incomingCount === 1 ? "one" : "other"}`, { count: incomingCount })}</span>
+            </button>
+          </Tooltip>
         {/if}
-      </Button>
+        {#if localCount > 0 && onreviewChanges}
+          <Tooltip text={t("titlebar.review_changes_tooltip")}>
+            <button type="button" class="status-action status-up" onclick={onreviewChanges}>
+              <Upload size={14} />
+              <span>{t(`titlebar.local_outgoing_${localCount === 1 ? "one" : "other"}`, { count: localCount })}</span>
+            </button>
+          </Tooltip>
+        {/if}
+        <IconButton
+          label={t("titlebar.check_remote")}
+          disabled={appState.isChecking || appState.isSyncing}
+          onclick={oncheckRemote}
+        >
+          <span class="check-icon" class:spinning={appState.isChecking}>
+            <CloudDownload size={16} />
+          </span>
+        </IconButton>
+      {/if}
+
+      <Tooltip text={syncTooltip}>
+        <Button
+          variant="primary"
+          size="sm"
+          disabled={!syncCanRun || appState.isSyncing}
+          loading={appState.isSyncing}
+          onclick={onsync}
+        >
+          <span class="sync-icon" class:conflict-icon={direction === "conflict"}>
+            {#if direction === "down"}
+              <ArrowDown size={14} />
+            {:else if direction === "up"}
+              <ArrowUp size={14} />
+            {:else if direction === "both"}
+              <ArrowUpDown size={14} />
+            {:else if direction === "conflict"}
+              <TriangleAlert size={14} />
+            {:else if direction === "offline" || direction === "no_remote"}
+              <CloudOff size={14} />
+            {:else if hasRuleWork}
+              <RefreshCw size={14} />
+            {:else}
+              <Check size={14} />
+            {/if}
+          </span>
+          <span>{t("titlebar.sync_button")}</span>
+        </Button>
+      </Tooltip>
     {/if}
 
     {@render notifications?.()}
@@ -220,6 +275,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+    overflow: hidden;
     user-select: none;
     z-index: 20;
     transition: opacity var(--duration-fast) var(--easing-out);
@@ -234,7 +292,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
   }
 
   .titlebar-right {
@@ -242,6 +302,8 @@
     align-items: center;
     gap: var(--space-2);
     height: 100%;
+    flex-shrink: 0;
+    min-width: 0;
   }
 
   .brand {
@@ -249,6 +311,14 @@
     align-items: center;
     gap: var(--space-2);
     color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .root-chip-wrap {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 320px;
+    display: flex;
   }
 
   .brand-logo {
@@ -261,6 +331,7 @@
     font-weight: var(--weight-semibold);
     color: var(--ink);
     letter-spacing: -0.01em;
+    white-space: nowrap;
   }
 
   .root-chip {
@@ -279,7 +350,12 @@
     transition:
       color var(--duration-fast) var(--easing-out),
       box-shadow var(--duration-fast) var(--easing-out);
-    max-width: 320px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .root-chip :global(svg) {
+    flex-shrink: 0;
   }
 
   .root-chip:hover {
@@ -304,13 +380,57 @@
   }
 
   .check-icon.spinning {
-    animation: spin 0.9s linear infinite;
+    animation: check-pulse 0.9s ease-in-out infinite;
   }
 
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
+  @keyframes check-pulse {
+    50% {
+      opacity: 0.35;
     }
+  }
+
+  .status-action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 28px;
+    padding: 0 var(--space-2);
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--motion-fast) var(--ease-out-expo),
+      color var(--motion-fast) var(--ease-out-expo),
+      transform var(--motion-fast) var(--ease-out-expo);
+  }
+
+  .status-action:hover {
+    background-color: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  .status-action:active {
+    transform: scale(0.97);
+  }
+
+  .status-action:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  .status-action.status-down {
+    color: var(--dot-down);
+  }
+
+  .status-action.status-up {
+    color: var(--dot-up);
   }
 
   .sync-icon {
@@ -320,15 +440,6 @@
 
   .sync-icon.conflict-icon {
     color: var(--dot-conflict);
-  }
-
-  .badge {
-    background-color: var(--badge-overlay);
-    padding: 1px 6px;
-    border-radius: var(--radius-full);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-bold);
-    font-variant-numeric: tabular-nums;
   }
 
   .window-separator {
@@ -374,6 +485,34 @@
   .win-close:hover {
     background-color: var(--win-close-hover-bg);
     color: var(--win-close-hover-fg);
+  }
+
+  @media (max-width: 900px) {
+    .titlebar {
+      padding-left: var(--space-3);
+    }
+
+    .titlebar-left {
+      gap: var(--space-2);
+    }
+
+    .titlebar-right {
+      gap: var(--space-1);
+    }
+
+    .root-chip {
+      padding: 3px var(--space-2);
+    }
+
+    .win-btn {
+      width: 40px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .chip-label {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

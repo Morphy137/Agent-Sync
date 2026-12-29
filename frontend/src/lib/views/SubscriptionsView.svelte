@@ -1,18 +1,20 @@
 <script lang="ts">
+  import { warnSyncFailures } from "../syncFailures";
   import ViewHeader from "../components/ViewHeader.svelte";
+  import type { HelpCase } from "../components/HelpPopover.svelte";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { BellRing, Link2, ListFilter, Plus, RefreshCw, Rss } from "@lucide/svelte";
+  import { BellRing, CloudDownload, Link2, ListFilter, Plus, Rss } from "@lucide/svelte";
   import type { service, subscriptions } from "../../../wailsjs/go/models";
   import { api } from "../api";
-  import type { FileDiff } from "../diff/types";
+  import { fileNavigation, type FileDiff } from "../diff/types";
   import { t } from "../i18n";
   import { appState } from "../stores/appState.svelte";
   import Button from "../components/Button.svelte";
   import IconButton from "../components/IconButton.svelte";
   import Modal from "../components/Modal.svelte";
   import Spinner from "../components/Spinner.svelte";
-  import DiffModal from "../components/DiffModal.svelte";
+  import DiffModal from "../components/diff/DiffModal.svelte";
   import SubscriptionCard from "../components/subscriptions/SubscriptionCard.svelte";
   import AddSubscriptionModal from "../components/subscriptions/AddSubscriptionModal.svelte";
   import SuggestionsModal from "../components/subscriptions/SuggestionsModal.svelte";
@@ -25,6 +27,7 @@
     loading: boolean;
     diff: FileDiff | null;
     path: string;
+    subscriptionId: string;
     subscriptionName: string;
   }
 
@@ -42,6 +45,7 @@
     loading: false,
     diff: null,
     path: "",
+    subscriptionId: "",
     subscriptionName: "",
   });
   const checking = new SvelteSet<string>();
@@ -53,6 +57,24 @@
   const pendingUpdates = $derived(
     items.filter((item) => item.update && !item.update.offline && item.update.behind > 0).length
   );
+  const helpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.subscriptions.source_label"),
+      description: t("help.subscriptions.source_desc"),
+    },
+    {
+      label: t("help.subscriptions.manual_label"),
+      description: t("help.subscriptions.manual_desc"),
+    },
+    {
+      label: t("help.subscriptions.auto_label"),
+      description: t("help.subscriptions.auto_desc"),
+    },
+    {
+      label: t("help.subscriptions.suggestions_label"),
+      description: t("help.subscriptions.suggestions_desc"),
+    },
+  ]);
 
   $effect(() => {
     void appState.rulesVersion;
@@ -144,6 +166,7 @@
           })
         );
       }
+      warnSyncFailures(result.applied?.errors);
       const skipped = result.applied?.skipped ?? 0;
       if (skipped > 0) {
         appState.addWarning(
@@ -194,7 +217,14 @@
 
   async function openIncomingDiff(item: service.SubscriptionInfo, path: string) {
     const request = ++diffRequest;
-    incomingDiff = { open: true, loading: true, diff: null, path, subscriptionName: item.name };
+    incomingDiff = {
+      open: true,
+      loading: true,
+      diff: null,
+      path,
+      subscriptionId: item.id,
+      subscriptionName: item.name,
+    };
     try {
       const diff = await api.getSubscriptionIncomingDiff(item.id, path);
       if (request === diffRequest) incomingDiff = { ...incomingDiff, diff, loading: false };
@@ -205,6 +235,15 @@
       }
     }
   }
+
+  const incomingNavigation = $derived.by(() => {
+    const item = items.find((entry) => entry.id === incomingDiff.subscriptionId);
+    if (!item) return undefined;
+    const paths = item.update?.incomingFiles ?? [];
+    return fileNavigation(paths, paths.indexOf(incomingDiff.path), (path) =>
+      openIncomingDiff(item, path)
+    );
+  });
 
   function closeIncomingDiff() {
     diffRequest++;
@@ -239,16 +278,13 @@
   <ViewHeader
     title={t("subscriptions.title")}
     titleId="subscriptions-title"
-    summary={items.length > 0
-      ? pendingUpdates > 0
-        ? t(`subscriptions.summary_updates_${items.length === 1 ? "one" : "other"}`, {
-            count: items.length,
-            updates: pendingUpdates,
-          })
-        : t(`subscriptions.summary_${items.length === 1 ? "one" : "other"}`, {
-            count: items.length,
-          })
+    summary={pendingUpdates > 0
+      ? t(`subscriptions.updates_available_${pendingUpdates === 1 ? "one" : "other"}`, {
+          count: pendingUpdates,
+        })
       : undefined}
+    helpTitle={t("help.subscriptions.title")}
+    {helpItems}
     primaryLabel={t("subscriptions.add_button")}
     onprimary={() => (addOpen = true)}
   >
@@ -259,7 +295,7 @@
           disabled={checkingAll}
           onclick={handleCheckAll}
         >
-          <RefreshCw size={16} class={checkingAll ? "spin" : ""} />
+          <CloudDownload size={16} />
         </IconButton>
       {/if}
     {/snippet}
@@ -304,7 +340,6 @@
       </Button>
     </div>
   {:else}
-    <p class="view-intro">{t("subscriptions.intro")}</p>
     <div class="grid">
       {#each items as item (item.id)}
         <SubscriptionCard
@@ -357,7 +392,7 @@
       <Button variant="secondary" onclick={() => (removeTarget = null)}>
         {t("common.cancel")}
       </Button>
-      <Button variant="primary" loading={removing} onclick={confirmRemove}>
+      <Button variant="danger" loading={removing} onclick={confirmRemove}>
         {t("subscriptions.remove.confirm")}
       </Button>
     </div>
@@ -370,7 +405,8 @@
   subtitle={incomingDiff.path}
   diff={incomingDiff.diff}
   loading={incomingDiff.loading}
-  actions={[{ label: t("common.close"), onclick: closeIncomingDiff }]}
+  note={t("subscriptions.diff.note")}
+  files={incomingNavigation}
   onclose={closeIncomingDiff}
 />
 
@@ -380,13 +416,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .view-intro {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    line-height: 1.55;
   }
 
   .loading {

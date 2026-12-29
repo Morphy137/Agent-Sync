@@ -3,9 +3,11 @@ package rulesync
 import (
 	"bytes"
 	"os"
+	"time"
 	"unicode/utf8"
 
 	"agentsync/internal/apperr"
+	"agentsync/internal/fsops"
 	"agentsync/internal/rules"
 )
 
@@ -51,9 +53,12 @@ func readForDiff(p string) (data []byte, tooLarge bool, err error) {
 // Diff returns both sides of one file. For transformed destinations Left is the output a
 // use_source resolution would write and Right is the current destination file.
 func (e *Engine) Diff(all []rules.Rule, ruleID, destID, relPath string) (Diff, error) {
-	out := Diff{LeftLabel: diffLeftLabel, RightLabel: diffRightLabel}
+	out := Diff{LeftLabel: diffLeftLabel, RightLabel: diffRightLabel, Changed: ChangedUnknown}
 	de, pair, err := e.locate(all, ruleID, destID, relPath)
 	if err != nil {
+		return out, err
+	}
+	if err := e.describeSides(&out, de, pair); err != nil {
 		return out, err
 	}
 
@@ -84,6 +89,81 @@ func (e *Engine) Diff(all []rules.Rule, ruleID, destID, relPath string) (Diff, e
 	}
 	out.Left, out.Right = string(left), string(right)
 	return out, nil
+}
+
+// describeSides fills names, paths, dates and hashes, and which side changed since the last sync.
+func (e *Engine) describeSides(out *Diff, de *destEval, pair rules.Pair) error {
+	left, err := DescribeFile(sourceRole(de.rule), de.rule.Source.Subscription, pair.SourceAbs)
+	if err != nil {
+		return err
+	}
+	right, err := DescribeFile(RoleThisPC, de.dest.Location, pair.TargetAbs)
+	if err != nil {
+		return err
+	}
+	out.LeftSide, out.RightSide = left, right
+	out.Changed = e.changedSide(de, pair, left, right)
+	return nil
+}
+
+func sourceRole(r rules.Rule) string {
+	if r.Source.Origin == rules.OriginLocal {
+		return RoleThisPC
+	}
+	return RoleRepository
+}
+
+// changedSide compares both sides with the last synced version.
+func (e *Engine) changedSide(de *destEval, pair rules.Pair, left, right DiffSide) string {
+	if !de.isTransform() {
+		base := e.baseline(de.key(), pair.RelPath)
+		if base == "" {
+			return ChangedUnknown
+		}
+		return ChangedSide(left.Hash != base, right.Hash != base)
+	}
+	// Transforms only own part of the target, so their views are compared instead of the files.
+	fe := e.evalTransformPair(de, pair)
+	targetBase := e.baseline(ManagedKey(de.rule.ID, de.dest.ID), TargetViewRel)
+	if fe.Status == StatusUnreadable || fe.baseline == "" || targetBase == "" {
+		return ChangedUnknown
+	}
+	return ChangedSide(fe.sourceHash != fe.baseline, fe.targetHash != targetBase)
+}
+
+// ChangedSide maps what changed on each side to a Changed value.
+func ChangedSide(left, right bool) string {
+	switch {
+	case left && right:
+		return ChangedBoth
+	case left:
+		return ChangedLeft
+	case right:
+		return ChangedRight
+	}
+	return ChangedNone
+}
+
+// DescribeFile builds the DiffSide of a file on disk.
+func DescribeFile(role, name, abs string) (DiffSide, error) {
+	side := DiffSide{Role: role, Name: name, Path: abs}
+	info, err := os.Stat(abs)
+	if os.IsNotExist(err) {
+		return side, nil
+	}
+	if err != nil {
+		return side, apperr.Wrap(apperr.WriteFailed, err).WithParam("path", abs)
+	}
+	if info.IsDir() {
+		return side, apperr.New(apperr.TargetNotFound).WithParam("path", abs)
+	}
+	hash, err := fsops.HashFile(abs)
+	if err != nil {
+		return side, apperr.Wrap(apperr.WriteFailed, err).WithParam("path", abs)
+	}
+	side.Exists, side.Hash = true, hash
+	side.ModTime = info.ModTime().UTC().Format(time.RFC3339)
+	return side, nil
 }
 
 func (e *Engine) renderPreview(de *destEval, pair rules.Pair, existing []byte, existingTooLarge bool) ([]byte, error) {

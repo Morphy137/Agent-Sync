@@ -4,6 +4,65 @@ All notable changes to AgentSync are listed here. The app shows this file in **S
 
 ## [Unreleased]
 
+## [0.0.11] - 2026-12-29
+
+### Added
+- On startup, discover agent configuration folders and choose where to install the AgentSync skill and MCP connection. Scan again from Locations or Settings at any time.
+- Manage selected AgentSync skill and MCP installations as local sync rules linked to this computer's locations.
+- Compare files block by block: choose which version to keep for each change and edit the merged result.
+- Move between changes and between files without closing the comparison.
+- The rule editor now has three steps: Source, Destination and Options. The last one explains in plain words who wins and what the rule will do.
+- Dialogs with unsaved input ask before closing.
+- In Files, press Ctrl+S to save and Ctrl+F to search inside the open file.
+- Errors now appear above open dialogs. You can dismiss each alert or clear them all from the bell.
+- Sync conflicts have a "View differences" button: compare both versions, keep one or combine them change by change before syncing.
+
+### Changed
+- Paths across the app now display concisely relative to your sync folder or home (`~`), with the full path still available on hover.
+- Replaced long inline help text with compact `!` help buttons explaining each case.
+- Hid rule and category drag handles by default; right-click a rule or category and choose Edit to reorder them.
+- Rules, destinations, sources, and statuses now use clean text with plainer wording instead of colored dots or boxed pills. Only warnings, conflicts, and pending changes show status icons.
+- The top bar now shows your Git and cloud sync status directly, so you can set up Git, connect a remote, or review incoming and local changes without opening the notification bell.
+- Navigation tabs, intros, icons, and the settings panel are cleaner and flatter. Opening a dialog from Settings closes the drawer instead of stacking windows.
+- File comparisons clearly label which version is previous and which is new, highlight the side you chose, dim the unused side, and show the direction of changes in the review list.
+- Dialogs, drawers, menus, expanding details, tab switches, and toast notifications now animate smoothly with opaque backdrops and clean exit transitions, respecting reduced-motion settings.
+- File comparisons show each version by name (Repository, This PC, Server) with its path, date and what changed since the last sync.
+- Comparison buttons say exactly what will happen and preview the lines added and removed.
+- File comparisons look like a code editor: your version on the left and the other one on the right, lines aligned side by side, changed words highlighted, a map of changes at the edge and a unified view.
+- Choosing a version is done right next to the code: a button above each version and "Use this" on each change, with a sentence that sums up the result before you apply it.
+- Sync no longer picks the repository version of a conflicting file for you: each conflict must be decided, one by one or for all at once.
+- "Stop syncing this file" is now in a menu and asks for confirmation.
+- After a sync, the app says how many files were synced and how many need review.
+- Repeated errors show again with a counter and the time.
+- "Check for changes" and "Sync rules" now have different icons.
+- Text is easier to read in every theme, and destructive confirmations use a red button.
+- Rule menus, tabs and form errors work better with the keyboard and screen readers.
+
+### Fixed
+- File comparisons no longer mark every line changed just because Windows and Unix line endings differ, and explain end-of-file newline changes.
+- A missing file no longer looks like an empty one.
+- AgentSync no longer overwrites a file covered by a rule if it changed while you were comparing it.
+- Discarding a change never deletes a file when git is busy, and it also undoes staged changes.
+- Sync commits only its own files; other changes you had staged stay staged.
+- Unrelated unsaved changes in the repository no longer stop Sync.
+- Syncing a very large number of files no longer fails on Windows.
+- Changes to `.gitignore` files now appear as pending and are synced.
+- The app stays responsive while checking for remote changes.
+- If one destination fails, the others still sync and you can see which ones failed.
+- A leftover temporary file from a crash no longer blocks later writes.
+- Syncing works when your folders are behind a link or junction, and a linked source folder is no longer seen as empty.
+- Backups keep your own `manifest.json` files intact.
+- If your settings or sync history file is damaged, AgentSync keeps a copy and warns you before replacing it. The CLI and MCP server stop instead of using default settings.
+- Selecting text and releasing the mouse outside a dialog no longer closes it.
+- The tutorial keeps keyboard focus inside it.
+- Labels such as "Review" are no longer cut off in narrow windows.
+- Agent detection no longer identifies unrelated folders as Claude Code just because they contain settings or skills.
+- A delayed startup scan no longer reopens agent setup after you have opened and closed it manually.
+- Configuration writes preserve existing files when a temporary-file or rename operation fails.
+
+### Removed
+- "Keep mine" in Review changes, which had no effect.
+
 ## [0.0.10] - 2026-11-10
 
 ### Added

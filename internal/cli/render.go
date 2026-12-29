@@ -228,6 +228,11 @@ func (p printer) applyResult(r *rulesync.ApplyResult) {
 	p.field("label.deleted", r.Deleted)
 	p.field("label.skipped", r.Skipped)
 	p.list("label.backups", r.Backups)
+	failed := make([]string, 0, len(r.Errors))
+	for _, f := range r.Errors {
+		failed = append(failed, f.RuleName+" "+f.Path+": "+f.Message)
+	}
+	p.list("label.failed", failed)
 }
 
 func (p printer) rulesReport(r *rulesync.Report) {

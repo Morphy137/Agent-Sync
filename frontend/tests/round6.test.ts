@@ -36,15 +36,16 @@ describe("NotificationCenter.svelte", () => {
   ];
 
   it("shows a closable popup and keeps the item under the bell", async () => {
-    const { getByRole, queryByRole, getByText } = render(NotificationCenter, { items });
+    const { getByRole, queryByRole } = render(NotificationCenter, { items });
 
     expect(getByRole("status")).toBeDefined();
     await fireEvent.click(getByRole("button", { name: "Close notification" }));
     expect(queryByRole("status")).toBeNull();
 
     await fireEvent.click(getByRole("button", { name: "Notifications (1)" }));
-    expect(getByRole("dialog", { name: "Notifications" })).toBeDefined();
-    expect(getByText("Sync between PCs is off.")).toBeDefined();
+    const dialog = getByRole("dialog", { name: "Notifications" });
+    expect(dialog).toBeDefined();
+    expect(dialog.textContent).toContain("Sync between PCs is off.");
   });
 
   it("hides the popup after a few seconds and keeps it under the bell", async () => {

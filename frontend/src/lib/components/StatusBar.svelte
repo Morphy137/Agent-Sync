@@ -20,7 +20,6 @@
     </span>
 
     {#if appState.gitInfo?.isRepo && appState.gitInfo?.hasUpstream}
-      <span class="sep">·</span>
       <span class="ahead-behind">
         {t("statusbar.ahead_behind", { ahead, behind })}
       </span>
@@ -58,7 +57,7 @@
   .bar-right {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
   .branch-item {
@@ -67,10 +66,6 @@
     gap: var(--space-1);
     font-family: var(--font-mono);
     color: var(--text-muted);
-  }
-
-  .sep {
-    color: var(--text-subtle);
   }
 
   .ahead-behind {

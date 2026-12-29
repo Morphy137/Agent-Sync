@@ -2,6 +2,8 @@
   import { ArrowRight } from "@lucide/svelte";
   import type { rules } from "../../../../wailsjs/go/models";
   import { t } from "../../i18n";
+  import { formatDisplayPath } from "../../formatPath";
+  import { appState } from "../../stores/appState.svelte";
   import Badge from "./Badge.svelte";
   import { destinationLabel } from "./ruleUi";
 
@@ -39,7 +41,9 @@
     <li class="collision-item">
       <div class="collision-head">
         <Badge tone="danger">{t(`rules.collisions.type.${collision.type}`)}</Badge>
-        <span class="collision-path" title={collision.path}>{collision.path}</span>
+        <span class="collision-path" title={collision.path}>
+          {formatDisplayPath(collision.path, appState.config)}
+        </span>
       </div>
       <p class="collision-hint">{t(`rules.collisions.hint.${collision.type}`)}</p>
       <ul class="ref-list" aria-label={t("rules.collisions.involved")}>

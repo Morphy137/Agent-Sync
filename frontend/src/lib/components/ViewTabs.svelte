@@ -17,43 +17,99 @@
     { id: "locations", labelKey: "navigation.locations", icon: MapPin },
   ]);
 
+  const PANEL_HOST_SELECTOR = ".tabs-container";
+  const tabId = (view: AppView) => `view-tab-${view}`;
+
   let track = $state<HTMLDivElement | undefined>();
   const buttons: HTMLButtonElement[] = $state([]);
-  let thumb = $state({ left: 0, width: 0, ready: false });
+  let thumb = $state({ left: 0, width: 0, ready: false, animated: false });
+  let hasMeasured = false;
+  let thumbAnimated = false;
+  let snapFrame: number | null = null;
 
   /** Tabs have different widths, so the sliding thumb is measured from the active button. */
-  function measure() {
+  function measure(silent = false) {
     const active = buttons[tabs.findIndex((tab) => tab.id === value)];
     if (!active) return;
-    thumb = { left: active.offsetLeft, width: active.offsetWidth, ready: true };
+    const left = active.offsetLeft;
+    const width = active.offsetWidth;
+    if (silent) {
+      thumbAnimated = false;
+      hasMeasured = true;
+      thumb = { left, width, ready: true, animated: false };
+      if (snapFrame !== null) cancelAnimationFrame(snapFrame);
+      if (typeof requestAnimationFrame !== "undefined") {
+        snapFrame = requestAnimationFrame(() => {
+          snapFrame = null;
+          thumbAnimated = true;
+          thumb = { ...thumb, animated: true };
+        });
+      }
+      return;
+    }
+    hasMeasured = true;
+    thumb = { left, width, ready: true, animated: thumbAnimated };
   }
 
   $effect(() => {
     void value;
-    measure();
+    measure(!hasMeasured);
   });
 
   $effect(() => {
     if (!track || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => measure());
+    const observer = new ResizeObserver(() => measure(true));
     observer.observe(track);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (snapFrame !== null) {
+        cancelAnimationFrame(snapFrame);
+        snapFrame = null;
+      }
+    };
   });
 
+  /** Moving focus never switches view: opening a view can ask to discard unsaved edits. */
   function handleKeyDown(e: KeyboardEvent, index: number) {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (step === 0) return;
+    let nextIndex: number;
+    switch (e.key) {
+      case "ArrowRight":
+        nextIndex = (index + 1) % tabs.length;
+        break;
+      case "ArrowLeft":
+        nextIndex = (index - 1 + tabs.length) % tabs.length;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = tabs.length - 1;
+        break;
+      default:
+        return;
+    }
     e.preventDefault();
-    const nextIndex = (index + step + tabs.length) % tabs.length;
-    onchange(tabs[nextIndex].id);
     buttons[nextIndex]?.focus();
   }
+
+  /** The app renders the active view right after the tab bar's wrapper; this makes it the tab panel. */
+  $effect(() => {
+    const panel = track?.closest(PANEL_HOST_SELECTOR)?.nextElementSibling;
+    if (!panel) return;
+    panel.setAttribute("role", "tabpanel");
+    panel.setAttribute("aria-labelledby", tabId(value));
+    return () => {
+      panel.removeAttribute("role");
+      panel.removeAttribute("aria-labelledby");
+    };
+  });
 </script>
 
 <div class="view-tabs" role="tablist" aria-label={t("navigation.aria_label")} bind:this={track}>
   <span
     class="tab-thumb"
     class:ready={thumb.ready}
+    class:animated={thumb.animated}
     style="transform: translateX({thumb.left}px); width: {thumb.width}px;"
     aria-hidden="true"
   ></span>
@@ -61,6 +117,7 @@
     {@const Icon = tab.icon}
     <button
       bind:this={buttons[index]}
+      id={tabId(tab.id)}
       type="button"
       role="tab"
       class="view-tab"
@@ -105,6 +162,9 @@
 
   .tab-thumb.ready {
     opacity: 1;
+  }
+
+  .tab-thumb.animated {
     transition:
       transform var(--duration-normal) var(--easing-out),
       width var(--duration-normal) var(--easing-out);
@@ -127,7 +187,12 @@
     white-space: nowrap;
     transition:
       background-color var(--duration-fast) var(--easing-out),
-      color var(--duration-fast) var(--easing-out);
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .view-tab:active {
+    transform: scale(0.97);
   }
 
   .view-tab:hover {
@@ -143,8 +208,11 @@
     box-shadow: var(--focus-ring);
   }
   @media (prefers-reduced-motion: reduce) {
-    .tab-thumb.ready {
+    .tab-thumb.animated,
+    .view-tab,
+    .view-tab:active {
       transition: none;
+      transform: none;
     }
   }
 </style>

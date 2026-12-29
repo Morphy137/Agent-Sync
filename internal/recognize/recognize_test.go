@@ -446,8 +446,8 @@ func TestDetectFolder(t *testing.T) {
 	}{
 		{"folder name plus markers", claude, recognize.FolderProfile{ProfileID: "claude-code", Label: "Claude Code", Score: 4}, true},
 		{"folder name case-insensitive", upperClaude, recognize.FolderProfile{ProfileID: "claude-code", Label: "Claude Code", Score: 2}, true},
-		{"more markers win", geminiLike, recognize.FolderProfile{ProfileID: "gemini-cli", Label: "Gemini CLI", Score: 2}, true},
-		{"tie keeps first profile", tie, recognize.FolderProfile{ProfileID: "claude-code", Label: "Claude Code", Score: 1}, true},
+		{"markers without declared folder identity do not match", geminiLike, recognize.FolderProfile{}, false},
+		{"generic shared settings do not identify a profile", tie, recognize.FolderProfile{}, false},
 		{"folder name outweighs one marker", nameBeatsMarker, recognize.FolderProfile{ProfileID: "codex-cli", Label: "Codex CLI", Score: 2}, true},
 		{"dir condition needs a directory", fileNotDir, recognize.FolderProfile{}, false},
 		{"no match", empty, recognize.FolderProfile{}, false},

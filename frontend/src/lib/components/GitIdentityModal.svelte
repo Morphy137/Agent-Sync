@@ -17,6 +17,8 @@
   let userName = $state("");
   let userEmail = $state("");
 
+  const dirty = $derived(userName !== initialName || userEmail !== initialEmail);
+
   $effect(() => {
     if (open) {
       userName = initialName;
@@ -31,7 +33,7 @@
   }
 </script>
 
-<Modal {open} title={t("dialogs.git_identity_title")} {onclose}>
+<Modal {open} title={t("dialogs.git_identity_title")} {dirty} {onclose}>
   <div class="identity-form">
     <p class="desc">{t("dialogs.git_identity_description")}</p>
 

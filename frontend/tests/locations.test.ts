@@ -16,6 +16,7 @@ vi.mock("../src/lib/api", async (importOriginal) => ({
 }));
 
 import LocationsView from "../src/lib/views/LocationsView.svelte";
+import { appState } from "../src/lib/stores/appState.svelte";
 
 const sampleLocations = [
   {
@@ -51,6 +52,8 @@ describe("LocationsView.svelte", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setLocale("en");
+    appState.agentSetupOpen = false;
+    appState.agentScan = null;
     mockApi.listLocations.mockResolvedValue(sampleLocations);
   });
 
@@ -93,16 +96,16 @@ describe("LocationsView.svelte", () => {
     expect(path.getAttribute("title")).toBe("C:/home");
     const claude = container.querySelectorAll("ul.card > li.row .middle-ellipsis")[1];
     expect(claude.getAttribute("title")).toBe("C:/home/.claude");
-    expect(claude.textContent).toBe("C:/home/.claude");
+    expect(claude.textContent).toBe("~/.claude");
     expect(claude.querySelector(".end")!.textContent).toBe("/.claude");
   });
 
   it("explains that folders are named per computer", async () => {
-    const { findByText } = render(LocationsView);
+    const { findByText, findAllByRole } = render(LocationsView);
+    const helpButtons = await findAllByRole("button", { name: "Show details" });
+    await fireEvent.click(helpButtons[0]);
     expect(
-      await findByText(
-        "Name the folders on this PC. Rules use the name, so each computer can have its own path."
-      )
+      await findByText(/same short name across computers/)
     ).toBeDefined();
   });
 
@@ -137,10 +140,27 @@ describe("LocationsView.svelte", () => {
   it("opens the recognizers file", async () => {
     mockApi.getRecognizersPath.mockResolvedValue("C:/config/recognizers.json");
     mockApi.openPath.mockResolvedValue(undefined);
-    const { findByText } = render(LocationsView);
-    await fireEvent.click(await findByText("Open detection settings"));
+    const { findByRole } = render(LocationsView);
+    await fireEvent.click(await findByRole("button", { name: "Open detection settings" }));
     await waitFor(() =>
       expect(mockApi.openPath).toHaveBeenCalledWith("C:/config/recognizers.json")
     );
+  });
+
+  it("offers a fresh agent scan from Locations even after initial setup", async () => {
+    appState.agentScan = {
+      candidates: [],
+      completed: true,
+      cliFound: true,
+      cliPath: "C:/old/agentsync-cli.exe",
+    } as any;
+    const { getByRole, findAllByRole, getByText } = render(LocationsView);
+    const helpButtons = await findAllByRole("button", { name: "Show details" });
+    await fireEvent.click(helpButtons[1]);
+    expect(getByText(/creates local sync rules linked to your locations/)).toBeDefined();
+    await fireEvent.click(getByRole("button", { name: "Scan agents" }));
+    expect(appState.agentSetupOpen).toBe(true);
+    expect(appState.agentScan).toBeNull();
+    expect(mockApi.saveLocation).not.toHaveBeenCalled();
   });
 });

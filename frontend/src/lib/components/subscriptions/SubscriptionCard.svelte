@@ -12,6 +12,7 @@
   import { api } from "../../api";
   import { formatDate, t } from "../../i18n";
   import { repositoryPageUrl } from "../../repoUrl";
+  import Accordion from "../Accordion.svelte";
   import Button from "../Button.svelte";
   import ExpandToggle from "../ExpandToggle.svelte";
   import IconButton from "../IconButton.svelte";
@@ -142,8 +143,12 @@
     </div>
   </div>
 
-  {#if incomingFiles.length > 0 && incomingOpen}
-    <IncomingChangesList id={incomingId} files={incomingFiles} {onviewdiff} />
+  {#if incomingFiles.length > 0}
+    <Accordion open={incomingOpen}>
+      <div class="incoming-wrap">
+        <IncomingChangesList id={incomingId} files={incomingFiles} {onviewdiff} />
+      </div>
+    </Accordion>
   {/if}
 
   <div class="dates-row">
@@ -180,9 +185,10 @@
     <p class="auto-hint">{t("subscriptions.card.auto_update_hint")}</p>
   </div>
 
-  <div class="hairline" aria-hidden="true"></div>
+  <div class="card-footer">
+    <div class="hairline" aria-hidden="true"></div>
 
-  <div class="actions">
+    <div class="actions">
     <Tooltip text={t("subscriptions.card.update_now")}>
       <Button
         size="sm"
@@ -226,11 +232,13 @@
       <IconButton
         label={t("subscriptions.card.remove_for", { name: subscription.name })}
         disabled={busy}
+        danger
         onclick={onremove}
       >
         <Trash2 size={16} />
       </IconButton>
     </span>
+  </div>
   </div>
 </article>
 
@@ -239,12 +247,24 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    height: 100%;
     padding: var(--space-4) var(--space-5);
     background-color: var(--surface);
     border-radius: var(--radius-lg);
     box-shadow: var(--elev-1);
     min-width: 0;
     transition: box-shadow var(--duration-fast) var(--easing-out);
+  }
+
+  .incoming-wrap {
+    padding-top: var(--space-1);
+  }
+
+  .card-footer {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
 
   .card:hover {
@@ -382,10 +402,8 @@
   }
 
   .dates dt {
-    font-size: 11px;
-    color: var(--text-subtle);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
   }
 
   .dates dd {
@@ -426,21 +444,28 @@
     align-items: center;
     gap: var(--space-1);
     flex-shrink: 0;
-    margin: -3px 0 -3px auto;
-    padding: 3px var(--space-2);
+    margin-left: auto;
+    padding: 2px var(--space-1);
     border: none;
-    border-radius: var(--radius-sm);
-    background-color: var(--surface-sunken);
-    box-shadow: var(--sunken);
-    color: var(--ink);
+    border-radius: var(--radius-xs);
+    background: transparent;
+    color: var(--text-muted);
     font-size: var(--text-xs);
     line-height: 1.2;
     cursor: pointer;
-    transition: background-color var(--duration-fast) var(--easing-out);
+    transition:
+      color var(--duration-fast) var(--easing-out),
+      background-color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
   }
 
   .suggestions-chip:hover {
-    background-color: var(--surface);
+    color: var(--ink);
+    background-color: var(--surface-sunken);
+  }
+
+  .suggestions-chip:active {
+    transform: scale(0.97);
   }
 
   .suggestions-chip:focus-visible {
