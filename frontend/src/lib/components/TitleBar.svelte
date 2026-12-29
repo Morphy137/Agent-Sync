@@ -139,7 +139,7 @@
     </div>
 
     {#if appState.config?.rootPath}
-      <div class="no-drag" data-no-drag style="--wails-draggable:no-drag">
+      <div class="no-drag root-chip-wrap" data-no-drag style="--wails-draggable:no-drag">
         <Tooltip text={t("titlebar.change_root") + ": " + appState.config.rootPath}>
           <button type="button" class="root-chip" onclick={onchangeRoot}>
             <FolderOpen size={13} />
@@ -279,6 +279,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: var(--space-2);
+    min-width: 0;
+    overflow: hidden;
     user-select: none;
     z-index: 20;
     transition: opacity var(--duration-fast) var(--easing-out);
@@ -293,7 +296,9 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+    flex: 1 1 auto;
     min-width: 0;
+    overflow: hidden;
   }
 
   .titlebar-right {
@@ -301,6 +306,8 @@
     align-items: center;
     gap: var(--space-2);
     height: 100%;
+    flex-shrink: 0;
+    min-width: 0;
   }
 
   .brand {
@@ -308,6 +315,14 @@
     align-items: center;
     gap: var(--space-2);
     color: var(--ink);
+    flex-shrink: 0;
+  }
+
+  .root-chip-wrap {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 320px;
+    display: flex;
   }
 
   .brand-logo {
@@ -320,6 +335,7 @@
     font-weight: var(--weight-semibold);
     color: var(--ink);
     letter-spacing: -0.01em;
+    white-space: nowrap;
   }
 
   .root-chip {
@@ -338,7 +354,12 @@
     transition:
       color var(--duration-fast) var(--easing-out),
       box-shadow var(--duration-fast) var(--easing-out);
-    max-width: 320px;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .root-chip :global(svg) {
+    flex-shrink: 0;
   }
 
   .root-chip:hover {
@@ -468,6 +489,34 @@
   .win-close:hover {
     background-color: var(--win-close-hover-bg);
     color: var(--win-close-hover-fg);
+  }
+
+  @media (max-width: 900px) {
+    .titlebar {
+      padding-left: var(--space-3);
+    }
+
+    .titlebar-left {
+      gap: var(--space-2);
+    }
+
+    .titlebar-right {
+      gap: var(--space-1);
+    }
+
+    .root-chip {
+      padding: 3px var(--space-2);
+    }
+
+    .win-btn {
+      width: 40px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .chip-label {
+      display: none;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

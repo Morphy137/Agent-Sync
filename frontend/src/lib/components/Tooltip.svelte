@@ -17,6 +17,7 @@
   .tooltip-wrapper {
     display: inline-flex;
     max-width: 100%;
+    min-width: 0;
     vertical-align: middle;
   }
 </style>

@@ -312,8 +312,11 @@
 <style>
   .app-layout {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: var(--titlebar-height) 1fr var(--statusbar-height);
     height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
     background-color: var(--canvas);
     color: var(--ink);
     font-family: var(--font-sans);
@@ -321,12 +324,16 @@
 
   .content-area {
     overflow-y: auto;
+    overflow-x: hidden;
     scrollbar-gutter: stable;
     min-height: 0;
+    min-width: 0;
   }
 
   .content-inner {
     min-height: 100%;
+    min-width: 0;
+    width: 100%;
     max-width: var(--content-max-width);
     margin: 0 auto;
     padding: var(--space-6) var(--space-8);
@@ -350,6 +357,7 @@
     margin-inline: auto;
     flex-shrink: 0;
     display: flex;
+    min-width: 0;
   }
 
   .view-area {
@@ -357,6 +365,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    min-width: 0;
   }
 
   .view-transition {
@@ -365,6 +374,13 @@
     flex-direction: column;
     gap: var(--space-4);
     min-height: 0;
+    min-width: 0;
+  }
+
+  @media (max-width: 900px) {
+    .content-inner {
+      padding: var(--space-4) var(--space-4);
+    }
   }
 
   @media (prefers-reduced-motion: no-preference) {

@@ -355,4 +355,20 @@ describe("SettingsDrawer.svelte", () => {
     await fireEvent.click(getByRole("button", { name: "Star on GitHub" }));
     expect(mockApi.openURL).toHaveBeenCalledWith("https://github.com/Morphy137/Agent-Sync");
   });
+
+  it("hides the settings drawer while the more themes modal is open and restores it on close", async () => {
+    const { getByRole, getAllByRole } = renderDrawer();
+    await fireEvent.click(getByRole("button", { name: "More" }));
+    await waitFor(() => {
+      const dialogs = getAllByRole("dialog");
+      expect(dialogs).toHaveLength(1);
+      expect(dialogs[0].textContent).toContain("Themes");
+    });
+    await fireEvent.click(getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      const dialogs = getAllByRole("dialog");
+      expect(dialogs).toHaveLength(1);
+      expect(dialogs[0].textContent).toContain("Settings");
+    });
+  });
 });

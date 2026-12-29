@@ -359,11 +359,17 @@
     column-gap: var(--space-2);
     row-gap: 2px;
     min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
 
   .status-text {
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 

@@ -38,6 +38,7 @@
   let backupsOpen = $state(false);
   let changelogOpen = $state(false);
   let restoreModalOpen = $state(false);
+  let moreThemesOpen = $state(false);
 
   /** Project page; starring it helps others find AgentSync. */
   const PROJECT_URL = "https://github.com/Morphy137/Agent-Sync";
@@ -75,7 +76,12 @@
 
   /** Hide the drawer while any sub-dialog is open so overlays never stack. */
   const hasSubModal = $derived(
-    exclusionsOpen || backupsOpen || changelogOpen || confirmRootModalOpen || restoreModalOpen
+    exclusionsOpen ||
+      backupsOpen ||
+      changelogOpen ||
+      confirmRootModalOpen ||
+      restoreModalOpen ||
+      moreThemesOpen
   );
   const drawerOpen = $derived(open && !hasSubModal);
 
@@ -342,7 +348,11 @@
     <section class="settings-section">
       <h3 class="section-heading">{t("settings.section_appearance")}</h3>
 
-      <ThemePicker value={theme} onchange={handleThemeChange} />
+      <ThemePicker
+        value={theme}
+        onchange={handleThemeChange}
+        onopenMore={() => (moreThemesOpen = true)}
+      />
 
       <SegmentedControl
         label={t("settings.language_label")}
@@ -610,6 +620,21 @@
 <BackupsModal open={backupsOpen} onclose={() => (backupsOpen = false)} />
 <GitignoreModal open={exclusionsOpen} onclose={() => (exclusionsOpen = false)} />
 <ChangelogModal open={changelogOpen} onclose={() => (changelogOpen = false)} />
+
+<Modal
+  open={moreThemesOpen}
+  title={t("settings.themes_more_title")}
+  onclose={() => (moreThemesOpen = false)}
+>
+  <ThemePicker
+    variant="grid"
+    value={theme}
+    onchange={(id) => {
+      handleThemeChange(id);
+      moreThemesOpen = false;
+    }}
+  />
+</Modal>
 
 <Modal
   open={confirmRootModalOpen}
