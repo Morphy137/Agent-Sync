@@ -64,6 +64,7 @@
     /** Opens the read-only source viewer, optionally with a source-relative file selected. */
     onview: (path?: string) => void;
     onreview: (destId: string, file: rulesync.FileStatus) => void;
+    oncontextmenu?: (event: MouseEvent) => void;
   }
 
   let {
@@ -78,6 +79,7 @@
     onopen,
     onview,
     onreview,
+    oncontextmenu,
   }: Props = $props();
 
   const uid = $props.id();
@@ -311,6 +313,13 @@
   class:rule-disabled={!rule.enabled}
   class:menu-open={menuOpen}
   aria-label={rule.name}
+  draggable={false}
+  oncontextmenu={(event) => {
+    if (!oncontextmenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    oncontextmenu(event);
+  }}
 >
   <div class="rule-row">
     <div class="zone zone-name">

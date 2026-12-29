@@ -3,18 +3,32 @@
   import IconButton from "../components/IconButton.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
   import { onDestroy, untrack } from "svelte";
-  import { ChevronRight, GripVertical, Play, X } from "@lucide/svelte";
+  import {
+    ArrowUpDown,
+    Check,
+    ChevronRight,
+    Copy,
+    GripVertical,
+    Pencil,
+    Play,
+    Settings2,
+    Trash2,
+    X,
+  } from "@lucide/svelte";
   import { rules, type rulesync } from "../../../wailsjs/go/models";
   import { api, parseError, type RuleScope } from "../api";
   import { appState } from "../stores/appState.svelte";
   import { t } from "../i18n";
   import { fileNavigation, type DiffMenuAction, type FileDiff, type Side } from "../diff/types";
   import Button from "../components/Button.svelte";
+  import ContextMenu, { type ContextMenuItem } from "../components/ContextMenu.svelte";
+  import Drawer from "../components/Drawer.svelte";
   import Input from "../components/Input.svelte";
   import EmptyState from "../components/EmptyState.svelte";
   import Modal from "../components/Modal.svelte";
   import Spinner from "../components/Spinner.svelte";
   import DiffModal from "../components/diff/DiffModal.svelte";
+  import CategorySettings from "../components/rules/CategorySettings.svelte";
   import RuleCard from "../components/rules/RuleCard.svelte";
   import CollisionList from "../components/rules/CollisionList.svelte";
   import { categoryColor, categoryIcon, categoryLabel } from "../components/rules/categories";
@@ -38,6 +52,21 @@
   const RULE_ORDER_PREFIX = "agentsync_rule_order:";
   const DRAG_THRESHOLD_PX = 6;
   type DragItem = { type: "category" | "rule"; id: string; categoryId: string };
+  type ContextMenuState =
+    | {
+        kind: "category";
+        category: rules.Category;
+        x: number;
+        y: number;
+        returnFocus: HTMLElement | null;
+      }
+    | {
+        kind: "rule";
+        status: rulesync.RuleStatus;
+        x: number;
+        y: number;
+        returnFocus: HTMLElement | null;
+      };
 
   interface ReviewState {
     status: rulesync.RuleStatus;
@@ -65,6 +94,9 @@
   let collapsed = $state<string[]>([]);
   let categoryOrder = $state<string[]>([]);
   let ruleOrder = $state<string[]>([]);
+  let editOrderMode = $state(false);
+  let categoriesOpen = $state(false);
+  let contextMenu = $state<ContextMenuState | null>(null);
   let dragging = $state<DragItem | null>(null);
   let previewOrder = $state<string[]>([]);
   let lastDragTarget = "";
@@ -137,8 +169,109 @@
       persistOrder(ruleOrderKey, ruleOrder);
     }
   }
+  function enterEditOrderMode() {
+    editOrderMode = true;
+  }
+
+  function exitEditOrderMode() {
+    finishDrag();
+    editOrderMode = false;
+  }
+
+  function openCategoryContextMenu(event: MouseEvent, category: rules.Category) {
+    event.preventDefault();
+    event.stopPropagation();
+    const bar = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    contextMenu = {
+      kind: "category",
+      category,
+      x: event.clientX,
+      y: event.clientY,
+      returnFocus: bar?.querySelector<HTMLElement>(".category-heading") ?? null,
+    };
+  }
+
+  function openRuleContextMenu(event: MouseEvent, status: rulesync.RuleStatus) {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const article = target?.closest<HTMLElement>("article") ?? null;
+    contextMenu = {
+      kind: "rule",
+      status,
+      x: event.clientX,
+      y: event.clientY,
+      returnFocus: article?.querySelector<HTMLElement>(".zone-menu button") ?? null,
+    };
+  }
+
+  function closeContextMenu(returnFocus = false) {
+    const target = contextMenu?.returnFocus ?? null;
+    contextMenu = null;
+    if (returnFocus && target?.isConnected) target.focus();
+  }
+
+  const contextMenuLabel = $derived.by(() => {
+    if (!contextMenu) return "";
+    return contextMenu.kind === "category"
+      ? t("rules.context_menu.category_label", { name: categoryLabel(contextMenu.category) })
+      : t("rules.context_menu.rule_label", { name: contextMenu.status.rule.name });
+  });
+
+  const contextMenuItems = $derived.by((): ContextMenuItem[] => {
+    if (!contextMenu) return [];
+    const modeItem: ContextMenuItem = editOrderMode
+      ? {
+          id: "done",
+          label: t("rules.context_menu.done"),
+          icon: Check,
+          onselect: exitEditOrderMode,
+        }
+      : {
+          id: "edit-order",
+          label: t("rules.context_menu.edit"),
+          icon: ArrowUpDown,
+          onselect: enterEditOrderMode,
+        };
+    if (contextMenu.kind === "category") {
+      return [
+        modeItem,
+        {
+          id: "manage-categories",
+          label: t("rules.context_menu.manage_categories"),
+          icon: Settings2,
+          separatorBefore: true,
+          onselect: () => (categoriesOpen = true),
+        },
+      ];
+    }
+    const target = contextMenu.status;
+    return [
+      modeItem,
+      {
+        id: "edit-rule",
+        label: t("rules.context_menu.edit_rule"),
+        icon: Pencil,
+        onselect: () => handleEdit(target),
+      },
+      {
+        id: "duplicate-rule",
+        label: t("rules.card.duplicate"),
+        icon: Copy,
+        separatorBefore: true,
+        onselect: () => handleDuplicate(target),
+      },
+      {
+        id: "delete-rule",
+        label: t("rules.card.delete"),
+        icon: Trash2,
+        danger: true,
+        separatorBefore: true,
+        onselect: () => (deleteTarget = target),
+      },
+    ];
+  });
+
   function startPointerDrag(event: PointerEvent, item: DragItem) {
-    if (filtering || event.button !== 0 || pointer) return;
+    if (!editOrderMode || filtering || event.button !== 0 || pointer) return;
     const handle = event.currentTarget as HTMLElement;
     const component = handle.closest<HTMLElement>(
       item.type === "category" ? ".category" : ".rule-order-row"
@@ -269,17 +402,33 @@
   }
 
   function handleDragKeydown(event: KeyboardEvent) {
-    if (pointer && event.key === "Escape") {
+    if (event.key !== "Escape") return;
+    if (pointer) {
       event.preventDefault();
       event.stopPropagation();
       finishDrag();
+      return;
+    }
+    if (
+      editOrderMode &&
+      !event.defaultPrevented &&
+      !contextMenu &&
+      !viewer &&
+      !deleteTarget &&
+      !review &&
+      !appState.collisionDetailsOpen &&
+      !categoriesOpen &&
+      !appState.ruleEditor.open
+    ) {
+      event.preventDefault();
+      exitEditOrderMode();
     }
   }
 
   onDestroy(() => finishDrag());
 
   function moveWithKeyboard(event: KeyboardEvent, item: DragItem, ids: string[]) {
-    if (filtering || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+    if (!editOrderMode || filtering || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
     const index = ids.indexOf(item.id);
     const target = ids[index + (event.key === "ArrowUp" ? -1 : 1)];
     if (!target) return;
@@ -330,6 +479,9 @@
     )
   );
   const filtering = $derived(query.trim() !== "");
+  $effect(() => {
+    if (filtering && pointer) finishDrag();
+  });
   const groups = $derived.by(() => {
     const fallback = {
       id: UNCATEGORIZED,
@@ -631,11 +783,16 @@
     title={t("rules.title")}
     titleId="rules-view-title"
     {summary}
-    intro={t("rules.intro")}
     primaryLabel={t("rules.new_button")}
     onprimary={() => appState.openRuleEditor()}
   >
     {#snippet actions()}
+      {#if editOrderMode}
+        <Button variant="secondary" size="sm" onclick={exitEditOrderMode}>
+          <Check size={14} />
+          <span>{t("rules.context_menu.done")}</span>
+        </Button>
+      {/if}
       {#if ruleStatuses.length > 0}
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <div
@@ -702,29 +859,39 @@
             : undefined}
           data-drag-id={group.category.id}
         >
-          <div class="category-bar">
-            <button
-              class="drag-handle"
-              type="button"
-              disabled={filtering}
-              aria-label={t("rules.categories.reorder", { name: categoryLabel(group.category) })}
-              title={t("rules.categories.reorder", { name: categoryLabel(group.category) })}
-              onlostpointercapture={cancelPointerDrag}
-              onpointerdown={(event) =>
-                startPointerDrag(event, {
-                  type: "category",
-                  id: group.category.id,
-                  categoryId: group.category.id,
-                })}
-              onkeydown={(event) =>
-                moveWithKeyboard(
-                  event,
-                  { type: "category", id: group.category.id, categoryId: group.category.id },
-                  groups.map((item) => item.category.id)
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class="category-bar"
+            draggable={false}
+            oncontextmenu={(event) => openCategoryContextMenu(event, group.category)}
+          >
+            {#if editOrderMode}
+              <button
+                class="drag-handle"
+                type="button"
+                disabled={filtering}
+                aria-label={t("rules.categories.reorder", { name: categoryLabel(group.category) })}
+                title={t(
+                  filtering ? "rules.categories.reorder_search_disabled" : "rules.categories.reorder",
+                  { name: categoryLabel(group.category) }
                 )}
-            >
-              <GripVertical size={16} aria-hidden="true" />
-            </button>
+                onlostpointercapture={cancelPointerDrag}
+                onpointerdown={(event) =>
+                  startPointerDrag(event, {
+                    type: "category",
+                    id: group.category.id,
+                    categoryId: group.category.id,
+                  })}
+                onkeydown={(event) =>
+                  moveWithKeyboard(
+                    event,
+                    { type: "category", id: group.category.id, categoryId: group.category.id },
+                    groups.map((item) => item.category.id)
+                  )}
+              >
+                <GripVertical size={16} aria-hidden="true" />
+              </button>
+            {/if}
             <button
               class="category-heading"
               type="button"
@@ -750,31 +917,39 @@
                   style:order={dragging?.type === "rule"
                     ? previewOrder.indexOf(status.rule.id)
                     : undefined}
+                  draggable={false}
                   data-drag-id={status.rule.id}
                   data-category-id={group.category.id}
                 >
-                  <button
-                    class="drag-handle rule-drag-handle"
-                    type="button"
-                    disabled={filtering}
-                    aria-label={t("rules.categories.reorder_rule", { name: status.rule.name })}
-                    title={t("rules.categories.reorder_rule", { name: status.rule.name })}
-                    onlostpointercapture={cancelPointerDrag}
-                    onpointerdown={(event) =>
-                      startPointerDrag(event, {
-                        type: "rule",
-                        id: status.rule.id,
-                        categoryId: group.category.id,
-                      })}
-                    onkeydown={(event) =>
-                      moveWithKeyboard(
-                        event,
-                        { type: "rule", id: status.rule.id, categoryId: group.category.id },
-                        group.statuses.map((item) => item.rule.id)
+                  {#if editOrderMode}
+                    <button
+                      class="drag-handle rule-drag-handle"
+                      type="button"
+                      disabled={filtering}
+                      aria-label={t("rules.categories.reorder_rule", { name: status.rule.name })}
+                      title={t(
+                        filtering
+                          ? "rules.categories.reorder_search_disabled"
+                          : "rules.categories.reorder_rule",
+                        { name: status.rule.name }
                       )}
-                  >
-                    <GripVertical size={16} aria-hidden="true" />
-                  </button>
+                      onlostpointercapture={cancelPointerDrag}
+                      onpointerdown={(event) =>
+                        startPointerDrag(event, {
+                          type: "rule",
+                          id: status.rule.id,
+                          categoryId: group.category.id,
+                        })}
+                      onkeydown={(event) =>
+                        moveWithKeyboard(
+                          event,
+                          { type: "rule", id: status.rule.id, categoryId: group.category.id },
+                          group.statuses.map((item) => item.rule.id)
+                        )}
+                    >
+                      <GripVertical size={16} aria-hidden="true" />
+                    </button>
+                  {/if}
                   <RuleCard
                     {status}
                     compact={true}
@@ -790,6 +965,7 @@
                     onopen={handleOpen}
                     onview={(path) => (viewer = { rule: status.rule, path: path ?? "" })}
                     onreview={(destId, file) => openReview(status, destId, file)}
+                    oncontextmenu={(event) => openRuleContextMenu(event, status)}
                   />
                 </div>
               {/each}
@@ -800,6 +976,23 @@
     </div>
   {/if}
 </section>
+
+<ContextMenu
+  open={Boolean(contextMenu)}
+  x={contextMenu?.x ?? 0}
+  y={contextMenu?.y ?? 0}
+  label={contextMenuLabel}
+  items={contextMenuItems}
+  onclose={closeContextMenu}
+/>
+
+<Drawer
+  open={categoriesOpen}
+  title={t("rules.categories.title")}
+  onclose={() => (categoriesOpen = false)}
+>
+  <CategorySettings open={categoriesOpen} />
+</Drawer>
 
 <RuleSourceViewer
   open={Boolean(viewer)}
@@ -951,7 +1144,7 @@
     align-items: center;
     gap: var(--space-2);
     min-height: 36px;
-    padding: 0 var(--space-2) 0 0;
+    padding: 0 var(--space-2);
     border: none;
     border-radius: var(--radius-sm);
     background: transparent;
@@ -995,6 +1188,12 @@
     color: var(--text-muted);
     cursor: grab;
     touch-action: none;
+    animation: handleEnter var(--motion-fast) var(--ease-out-expo) both;
+    transition: background-color var(--motion-fast) var(--ease-out-expo);
+  }
+  .drag-handle:hover:not(:disabled) {
+    background: var(--surface-hover);
+    color: var(--ink);
   }
   .drag-handle:active {
     cursor: grabbing;
@@ -1002,6 +1201,16 @@
   .drag-handle:disabled {
     opacity: 0.4;
     cursor: default;
+  }
+  @keyframes handleEnter {
+    from {
+      opacity: 0;
+      transform: translateX(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
   }
   .rule-order-row {
     display: flex;
@@ -1052,5 +1261,14 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .drag-handle,
+    .category-chevron,
+    .category-heading {
+      animation: none;
+      transition: none;
+    }
   }
 </style>

@@ -380,6 +380,14 @@
       "repo": "Repository",
       "local": "This PC",
       "server": "Server"
+    },
+    "context_menu": {
+      "category_label": "Options for {name}",
+      "rule_label": "Options for {name}",
+      "edit": "Edit",
+      "edit_rule": "Edit rule",
+      "done": "Done",
+      "manage_categories": "Manage categories"
     }
   }
 }
