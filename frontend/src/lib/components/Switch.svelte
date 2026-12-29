@@ -73,7 +73,13 @@
     padding: 2px;
     cursor: pointer;
     flex-shrink: 0;
-    transition: background-color var(--duration-fast) var(--easing-out);
+    transition:
+      background-color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .switch-track:active:not(:disabled) {
+    transform: scale(0.97);
   }
 
   .switch-track:focus-visible {
@@ -101,8 +107,15 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .switch-track,
+    .switch-track:active:not(:disabled),
     .switch-thumb {
       transition: none;
+      transform: none;
+    }
+
+    .switch-track.checked .switch-thumb {
+      transform: translateX(18px);
     }
   }
 </style>

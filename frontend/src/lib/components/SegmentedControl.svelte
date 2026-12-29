@@ -18,6 +18,36 @@
   let { options, value, label, ariaLabel, size = "md", error, onchange }: Props = $props();
   const errorId = `segmented-error-${Math.random().toString(36).slice(2, 8)}`;
   const buttons: HTMLButtonElement[] = $state([]);
+  let track = $state<HTMLDivElement | undefined>();
+  let animated = $state(false);
+  let snapFrame: number | null = null;
+
+  function snapAndArm() {
+    animated = false;
+    if (snapFrame !== null) cancelAnimationFrame(snapFrame);
+    if (typeof requestAnimationFrame === "undefined") return;
+    snapFrame = requestAnimationFrame(() => {
+      snapFrame = null;
+      animated = true;
+    });
+  }
+
+  $effect(() => {
+    snapAndArm();
+    return () => {
+      if (snapFrame !== null) {
+        cancelAnimationFrame(snapFrame);
+        snapFrame = null;
+      }
+    };
+  });
+
+  $effect(() => {
+    if (!track || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => snapAndArm());
+    observer.observe(track);
+    return () => observer.disconnect();
+  });
 
   const activeIndex = $derived(
     Math.max(
@@ -46,6 +76,7 @@
     <span class="segmented-label">{label}</span>
   {/if}
   <div
+    bind:this={track}
     class="segmented-track size-{size}"
     role="radiogroup"
     aria-label={label || ariaLabel}
@@ -53,7 +84,7 @@
     aria-describedby={error ? errorId : undefined}
     style="--count: {count}; --active-index: {activeIndex};"
   >
-    <div class="segmented-thumb" aria-hidden="true"></div>
+    <div class="segmented-thumb" class:animated aria-hidden="true"></div>
     {#each options as opt, index (opt.value)}
       <button
         bind:this={buttons[index]}
@@ -129,8 +160,11 @@
     box-shadow: var(--elev-1);
     border-radius: calc(var(--radius-md) - 2px);
     transform: translateX(calc(var(--active-index) * 100%));
-    transition: transform var(--duration-normal) var(--easing-out);
     pointer-events: none;
+  }
+
+  .segmented-thumb.animated {
+    transition: transform var(--duration-normal) var(--easing-out);
   }
 
   .size-sm .segmented-thumb {
@@ -149,10 +183,16 @@
     cursor: pointer;
     padding: 0 var(--space-2);
     border-radius: calc(var(--radius-md) - 2px);
-    transition: color var(--duration-fast) var(--easing-out);
+    transition:
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .segmented-option:active {
+    transform: scale(0.97);
   }
 
   .segmented-option.active {
@@ -166,8 +206,11 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .segmented-thumb {
+    .segmented-thumb.animated,
+    .segmented-option,
+    .segmented-option:active {
       transition: none;
+      transform: none;
     }
   }
 </style>

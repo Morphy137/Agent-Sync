@@ -197,8 +197,7 @@
 
   <div id={statusId} class="status-row" aria-live="polite">
     {#if statusState.text}
-      <span class="status-dot dot-{statusState.color}"></span>
-      <span class="status-text">{statusState.text}</span>
+      <span class="status-text tone-{statusState.color}">{statusState.text}</span>
       {#if statusState.canCreate}
         <button
           type="button"
@@ -210,7 +209,7 @@
             <Spinner size="sm" />
             <span>{t("path_field.creating")}</span>
           {:else}
-            <span>[{t("path_field.create_folder")}]</span>
+            <span>{t("path_field.create_folder")}</span>
           {/if}
         </button>
       {/if}
@@ -258,9 +257,7 @@
   }
 
   .path-input:focus-visible {
-    box-shadow:
-      var(--sunken),
-      0 0 0 2px var(--focus-ring);
+    box-shadow: var(--focus-ring);
   }
 
   .path-input:disabled {
@@ -276,31 +273,20 @@
     min-height: 20px;
   }
 
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--radius-full);
-    flex-shrink: 0;
-  }
-
-  .dot-success {
-    background-color: var(--success);
-  }
-
-  .dot-muted {
-    background-color: var(--text-muted);
-  }
-
-  .dot-danger {
-    background-color: var(--danger);
-  }
-
-  .dot-warning {
-    background-color: var(--warning);
-  }
-
   .status-text {
     color: var(--text-muted);
+  }
+
+  .tone-danger {
+    color: var(--danger-text);
+  }
+
+  .tone-success {
+    color: color-mix(in srgb, var(--dot-ok) 65%, var(--ink));
+  }
+
+  .tone-warning {
+    color: color-mix(in srgb, var(--dot-up) 65%, var(--ink));
   }
 
   .create-folder-btn {

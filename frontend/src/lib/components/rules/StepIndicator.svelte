@@ -75,6 +75,13 @@
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
     cursor: pointer;
+    transition:
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .step-button:not(:disabled):active {
+    transform: scale(0.97);
   }
 
   .step-button:disabled {
@@ -135,5 +142,13 @@
     clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .step-button,
+    .step-button:not(:disabled):active {
+      transition: none;
+      transform: none;
+    }
   }
 </style>

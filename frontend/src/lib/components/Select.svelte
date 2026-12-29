@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { portal } from "../actions/portal";
+  import { MOTION_POPOVER_MS, createPresence } from "../motion/presence.svelte";
 
   interface Option {
     value: string | number;
@@ -47,10 +49,13 @@
   const errorId = `${triggerId}-error`;
 
   let open = $state(false);
+  let openUp = $state(false);
   let activeIndex = $state(-1);
   let trigger = $state<HTMLButtonElement | undefined>();
   let list = $state<HTMLUListElement | undefined>();
   let listStyle = $state("");
+
+  const listPresence = createPresence(() => open, MOTION_POPOVER_MS);
 
   const selected = $derived(options.find((o) => String(o.value) === String(value)));
 
@@ -59,7 +64,7 @@
     const rect = trigger.getBoundingClientRect();
     const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN_PX;
     const spaceAbove = rect.top - VIEWPORT_MARGIN_PX;
-    const openUp = spaceBelow < Math.min(LIST_MAX_HEIGHT_PX, 160) && spaceAbove > spaceBelow;
+    openUp = spaceBelow < Math.min(LIST_MAX_HEIGHT_PX, 160) && spaceAbove > spaceBelow;
     const maxHeight = Math.min(LIST_MAX_HEIGHT_PX, openUp ? spaceAbove : spaceBelow);
     const vertical = openUp
       ? `bottom: ${window.innerHeight - rect.top + LIST_GAP_PX}px;`
@@ -211,15 +216,19 @@
     <p id={errorId} class="select-error" role="alert">{error}</p>
   {/if}
 
-  {#if open}
+  {#if listPresence.mounted}
     <ul
       bind:this={list}
       id={listId}
       class="select-list"
+      data-state={listPresence.state}
+      data-side={openUp ? "top" : "bottom"}
+      inert={!open || undefined}
       role="listbox"
       aria-labelledby={label ? labelId : undefined}
       aria-label={label ? undefined : ariaLabel}
       style={listStyle}
+      use:portal
     >
       {#each options as opt, i (opt.value)}
         <!-- keyboard navigation lives on the combobox trigger (aria-activedescendant) -->
@@ -281,7 +290,13 @@
     text-align: left;
     outline: none;
     cursor: pointer;
-    transition: box-shadow var(--duration-fast) var(--easing-out);
+    transition:
+      box-shadow var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .select-trigger:active:not(:disabled) {
+    transform: scale(0.99);
   }
 
   .select-trigger.sunken {
@@ -348,6 +363,39 @@
     background-color: var(--surface);
     border-radius: var(--radius-md);
     box-shadow: var(--elev-3);
+    transform-origin: top center;
+    animation: selectEnter var(--motion-popover) var(--ease-out-expo) both;
+  }
+
+  .select-list[data-side="top"] {
+    transform-origin: bottom center;
+  }
+
+  .select-list[data-state="closing"] {
+    pointer-events: none;
+    animation: selectExit var(--motion-popover) var(--ease-exit) both;
+  }
+
+  @keyframes selectEnter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes selectExit {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
   }
 
   .select-option {
@@ -388,5 +436,21 @@
     height: 14px;
     flex-shrink: 0;
     color: var(--accent);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .select-trigger,
+    .select-trigger:active:not(:disabled),
+    .chevron,
+    .select-list,
+    .select-list[data-state="closing"] {
+      animation: none;
+      transition: none;
+      transform: none;
+    }
+
+    .select-trigger.open .chevron {
+      transform: rotate(180deg);
+    }
   }
 </style>

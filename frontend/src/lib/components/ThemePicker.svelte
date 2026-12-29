@@ -119,7 +119,7 @@
   }
 
   .theme-grid.wide {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
 
   .theme-card {
@@ -135,7 +135,13 @@
     color: var(--ink);
     font-family: var(--font-sans);
     cursor: pointer;
-    transition: box-shadow var(--duration-fast) var(--easing-out);
+    transition:
+      box-shadow var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .theme-card:active {
+    transform: scale(0.97);
   }
 
   .theme-card:hover {
@@ -222,5 +228,13 @@
 
   .link-button:hover {
     color: var(--ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-card,
+    .theme-card:active {
+      transition: none;
+      transform: none;
+    }
   }
 </style>

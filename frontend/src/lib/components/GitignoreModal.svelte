@@ -203,6 +203,11 @@
     background-color: var(--surface-sunken);
     box-shadow: var(--sunken);
     overflow: hidden;
+    transition: box-shadow var(--duration-fast) var(--easing-out);
+  }
+
+  .editor-frame:has(.editor:focus-visible) {
+    box-shadow: var(--focus-ring);
   }
 
   .editor {
@@ -217,10 +222,6 @@
     font-size: var(--text-sm);
     line-height: 1.6;
     outline: none;
-  }
-
-  .editor:focus-visible {
-    box-shadow: inset var(--focus-ring);
   }
 
   .editor-loading {

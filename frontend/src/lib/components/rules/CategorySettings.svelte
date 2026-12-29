@@ -323,6 +323,14 @@
     background: var(--surface-sunken);
     color: var(--text-muted);
     cursor: pointer;
+    transition:
+      border-color var(--duration-fast) var(--easing-out),
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .choice:active {
+    transform: scale(0.97);
   }
   .choice.selected {
     border-color: var(--ink);
@@ -385,5 +393,13 @@
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .choice,
+    .choice:active {
+      transition: none;
+      transform: none;
+    }
   }
 </style>

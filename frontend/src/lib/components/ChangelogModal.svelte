@@ -129,8 +129,6 @@
     margin: 0;
     font-size: var(--text-xs);
     font-weight: var(--weight-semibold);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--text-muted);
   }
 

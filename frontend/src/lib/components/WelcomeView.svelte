@@ -458,8 +458,15 @@
     box-shadow: var(--elev-1);
     padding: var(--space-5);
     cursor: pointer;
-    transition: all var(--duration-fast) var(--ease-standard);
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard),
+      transform var(--duration-fast) var(--ease-standard);
     outline: none;
+  }
+
+  .option-card:active:not(.selected) {
+    transform: scale(0.99);
   }
 
   .option-card:hover {
@@ -500,7 +507,6 @@
 
   .option-card.selected .card-icon {
     color: var(--accent);
-    background-color: var(--surface-sunken);
   }
 
   .card-title-group {

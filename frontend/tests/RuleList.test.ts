@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tick } from "svelte";
-import { cleanup, fireEvent, render } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import RuleCard from "../src/lib/components/rules/RuleCard.svelte";
 import { setLocale } from "../src/lib/i18n";
 
@@ -186,8 +186,10 @@ describe("Compact rule list", () => {
     expect(getByRole("img", { name: "Paused: overlap" })).toBeDefined();
 
     await fireEvent.click(expand);
-    expect(queryByText("GEMINI.md")).toBeNull();
-    expect(queryByRole("group", { name: "Destinations (2)" })).toBeNull();
+    await waitFor(() => {
+      expect(queryByText("GEMINI.md")).toBeNull();
+      expect(queryByRole("group", { name: "Destinations (2)" })).toBeNull();
+    });
   });
 
   it("lists the synced files of a folder only after expanding it", async () => {
@@ -317,7 +319,7 @@ describe("Compact rule list", () => {
     expect(getByRole("menuitem", { name: "Delete" })).toBeDefined();
     await fireEvent.click(getByRole("menuitem", { name: "Open source" }));
     expect(onopen).toHaveBeenCalledWith(sourcePath);
-    expect(queryByRole("menu")).toBeNull();
+    await waitFor(() => expect(queryByRole("menu")).toBeNull());
     await fireEvent.click(menuButton);
     await fireEvent.click(getByRole("menuitem", { name: "Edit" }));
     expect(onedit).toHaveBeenCalledOnce();
@@ -342,7 +344,7 @@ describe("Compact rule list", () => {
     await fireEvent.keyDown(items[items.length - 1], { key: "Home" });
     expect(document.activeElement).toBe(items[0]);
     await fireEvent.keyDown(items[0], { key: "Escape" });
-    expect(queryByRole("menu")).toBeNull();
+    await waitFor(() => expect(queryByRole("menu")).toBeNull());
     expect(document.activeElement).toBe(menuButton);
   });
 
@@ -359,7 +361,7 @@ describe("Compact rule list", () => {
     const { getByRole } = renderRule();
     const state = getByRole("img", { name: /changed on both sides/i });
     expect(state.querySelector("svg")).not.toBeNull();
-    expect(state.querySelector(".dot-conflict")).not.toBeNull();
+    expect(state.classList.contains("state-conflict")).toBe(true);
   });
 });
 

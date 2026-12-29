@@ -65,7 +65,7 @@ describe("PathField.svelte", () => {
 
     await waitFor(() => {
       expect(getByText("Folder does not exist")).toBeDefined();
-      expect(getByText("[Create folder]")).toBeDefined();
+      expect(getByText("Create folder")).toBeDefined();
     });
   });
 

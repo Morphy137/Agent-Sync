@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
-    BookOpen,
-    Copy,
+    ArrowDown,
     ArrowRight,
+    ArrowUp,
+    Copy,
     ExternalLink,
+    FileText,
     FolderOpen,
     GitBranch,
     HardDrive,
@@ -11,16 +13,18 @@
     Pencil,
     Rss,
     Trash2,
+    TriangleAlert,
   } from "@lucide/svelte";
   import type { rulesync } from "../../../../wailsjs/go/models";
   import { t } from "../../i18n";
+  import { MOTION_POPOVER_MS, createPresence } from "../../motion/presence.svelte";
   import { appState } from "../../stores/appState.svelte";
+  import Accordion from "../Accordion.svelte";
   import ExpandToggle from "../ExpandToggle.svelte";
   import IconButton from "../IconButton.svelte";
   import Switch from "../Switch.svelte";
   import Badge from "./Badge.svelte";
   import DestinationStatusRow from "./DestinationStatusRow.svelte";
-  import StatusDot from "./StatusDot.svelte";
   import "../cardZones.css";
   import "./categoryColors.css";
   import {
@@ -39,6 +43,11 @@
   /** Tones ordered from most to least relevant for a rule-level summary. */
   const TONE_ORDER: readonly DotTone[] = ["conflict", "up", "down", "idle"];
   const SUMMARY_SEPARATOR = " · ";
+  const EXCEPTION_ICONS = {
+    conflict: TriangleAlert,
+    up: ArrowUp,
+    down: ArrowDown,
+  } as const;
 
   interface Props {
     status: rulesync.RuleStatus;
@@ -80,6 +89,8 @@
   let menuTrigger = $state<HTMLButtonElement>();
   let menuElement = $state<HTMLDivElement>();
 
+  const menuPresence = createPresence(() => menuOpen, MOTION_POPOVER_MS);
+
   const rule = $derived(status.rule);
   const subscriptionName = $derived(
     appState.config?.subscriptions?.find(
@@ -112,6 +123,11 @@
     const tone = mostRelevantTone(destinationChips.map((entry) => entry.summary.tone));
     return destinationChips.find((entry) => entry.summary.tone === tone) ?? destinationChips[0];
   });
+  const ExceptionIcon = $derived(
+    overallEntry && overallEntry.summary.tone in EXCEPTION_ICONS
+      ? EXCEPTION_ICONS[overallEntry.summary.tone as keyof typeof EXCEPTION_ICONS]
+      : null
+  );
 
   /** The row shows the first destination; the others (and folder contents) live in the details. */
   const primary = $derived(rule.destinations[0]);
@@ -298,14 +314,14 @@
 >
   <div class="rule-row">
     <div class="zone zone-name">
-      {#if overallEntry}
+      {#if overallEntry && ExceptionIcon}
         <span
-          class="rule-state"
+          class="rule-state state-{overallEntry.summary.tone}"
           role="img"
           aria-label={t("rules.card.rule_status", { status: t(overallEntry.summary.labelKey) })}
           title={t("rules.card.rule_status", { status: t(overallEntry.summary.labelKey) })}
         >
-          <StatusDot tone={overallEntry.summary.tone} />
+          <ExceptionIcon size={14} strokeWidth={2.25} aria-hidden="true" />
         </span>
       {/if}
       <h3 class="rule-name" title={rule.name}>{rule.name}</h3>
@@ -380,7 +396,7 @@
         label={t("rules.card.view_source_named", { name: rule.name })}
         onclick={() => onview()}
       >
-        <BookOpen size={14} />
+        <FileText size={14} />
       </IconButton>
     </div>
 
@@ -415,9 +431,11 @@
           <MoreHorizontal size={16} />
         </IconButton>
 
-        {#if menuOpen}
+        {#if menuPresence.mounted}
           <div
             class="dropdown-menu"
+            data-state={menuPresence.state}
+            inert={!menuOpen || undefined}
             bind:this={menuElement}
             onclick={handleMenuClick}
             onkeydown={handleMenuKeyDown}
@@ -470,24 +488,26 @@
     </div>
   </div>
 
-  {#if expandable && expanded}
-    <div
-      class="details"
-      id={detailsId}
-      role="group"
-      aria-label={t("rules.card.destinations_label", { count: destinationCount })}
-    >
-      {#each rule.destinations as destination (destination.id)}
-        <DestinationStatusRow
-          {rule}
-          {destination}
-          status={status.destinations.find((s) => s.destId === destination.id)}
-          {onreview}
-          {onopen}
-          {onview}
-        />
-      {/each}
-    </div>
+  {#if expandable}
+    <Accordion open={expanded}>
+      <div
+        class="details"
+        id={detailsId}
+        role="group"
+        aria-label={t("rules.card.destinations_label", { count: destinationCount })}
+      >
+        {#each rule.destinations as destination (destination.id)}
+          <DestinationStatusRow
+            {rule}
+            {destination}
+            status={status.destinations.find((s) => s.destId === destination.id)}
+            {onreview}
+            {onopen}
+            {onview}
+          />
+        {/each}
+      </div>
+    </Accordion>
   {/if}
 </article>
 
@@ -500,7 +520,6 @@
     padding: var(--space-4);
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
     min-width: 0;
     transition: box-shadow var(--duration-fast) var(--easing-out);
   }
@@ -657,6 +676,18 @@
     width: var(--card-zone-dot);
   }
 
+  .state-conflict {
+    color: var(--dot-conflict);
+  }
+
+  .state-up {
+    color: var(--dot-up);
+  }
+
+  .state-down {
+    color: var(--dot-down);
+  }
+
   .rule-name {
     margin: 0;
     font-size: var(--text-md);
@@ -723,10 +754,17 @@
     font-weight: var(--weight-medium);
     white-space: nowrap;
     cursor: pointer;
+    transition:
+      box-shadow var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
   }
 
   .review-btn:hover {
     box-shadow: var(--elev-2);
+  }
+
+  .review-btn:active {
+    transform: scale(0.97);
   }
 
   .review-btn:focus-visible {
@@ -743,6 +781,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    margin-top: var(--space-3);
     padding-top: var(--space-2);
     border-top: 1px solid var(--border-subtle);
   }
@@ -765,6 +804,35 @@
     z-index: 50;
     display: flex;
     flex-direction: column;
+    transform-origin: top right;
+    animation: menuEnter var(--motion-popover) var(--ease-out-expo) both;
+  }
+
+  .dropdown-menu[data-state="closing"] {
+    pointer-events: none;
+    animation: menuExit var(--motion-popover) var(--ease-exit) both;
+  }
+
+  @keyframes menuEnter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes menuExit {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
   }
 
   .dropdown-item {
@@ -779,13 +847,19 @@
     border-radius: var(--radius-xs);
     cursor: pointer;
     text-align: left;
-    transition: background-color var(--duration-fast) var(--easing-out);
+    transition:
+      background-color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
   }
 
   .dropdown-item:hover,
   .dropdown-item:focus-visible {
     outline: none;
     background-color: var(--surface-sunken);
+  }
+
+  .dropdown-item:active {
+    transform: scale(0.98);
   }
 
   .dropdown-item.danger {
@@ -802,5 +876,18 @@
     height: 1px;
     margin: var(--space-1) 0;
     background-color: var(--hairline);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dropdown-menu,
+    .dropdown-menu[data-state="closing"],
+    .review-btn,
+    .review-btn:active,
+    .dropdown-item,
+    .dropdown-item:active {
+      animation: none;
+      transition: none;
+      transform: none;
+    }
   }
 </style>

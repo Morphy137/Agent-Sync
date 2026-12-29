@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Sparkles, Trash2 } from "@lucide/svelte";
+  import { Check, Trash2 } from "@lucide/svelte";
   import { t } from "../../i18n";
   import IconButton from "../IconButton.svelte";
   import Input from "../Input.svelte";
@@ -104,7 +104,7 @@
     <div class="suggestion" aria-live="polite">
       {#if draft.suggestion.detected}
         <Badge tone="success">
-          <Sparkles size={12} aria-hidden="true" />
+          <Check size={12} aria-hidden="true" />
           {t("rules.editor.detected_chip", { label: draft.suggestion.label })}
         </Badge>
       {/if}
@@ -220,13 +220,13 @@
   }
 
   .suggestion-note {
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-subtle);
   }
 
   .field-hint {
     margin: 0;
-    font-size: 11px;
+    font-size: var(--text-xs);
     color: var(--text-subtle);
   }
 

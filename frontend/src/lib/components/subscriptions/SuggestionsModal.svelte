@@ -391,15 +391,13 @@
 
   .tag {
     flex-shrink: 0;
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface);
     font-size: var(--text-xs);
+    font-weight: var(--weight-medium);
     color: var(--text-muted);
   }
 
   .tag-warn {
-    color: var(--dot-conflict);
+    color: var(--danger-text);
   }
 
   .description,
@@ -433,9 +431,7 @@
     flex-shrink: 0;
     min-width: 36px;
     font-size: var(--text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-subtle);
+    color: var(--text-muted);
   }
 
   .path,
@@ -452,9 +448,8 @@
 
   .alias {
     flex-shrink: 0;
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface);
+    font-weight: var(--weight-medium);
+    color: var(--ink);
   }
 
   .resolved {

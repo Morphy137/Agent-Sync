@@ -22,16 +22,10 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    justify-content: center;
-    height: 22px;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-xs);
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
-    line-height: 1;
+    line-height: 1.3;
     white-space: nowrap;
-    background-color: var(--surface-sunken);
-    box-shadow: var(--sunken);
     color: var(--text-muted);
     max-width: 100%;
     overflow: hidden;
@@ -45,34 +39,25 @@
   .truncate {
     display: block;
     min-width: 0;
-    line-height: 22px;
   }
 
   .tone-info {
     color: color-mix(in srgb, var(--dot-down) 65%, var(--ink));
-    background-color: color-mix(in srgb, var(--dot-down) 12%, transparent);
   }
 
   .tone-warning {
-    box-shadow: var(--sunken);
     color: color-mix(in srgb, var(--dot-up) 65%, var(--ink));
-    background-color: color-mix(in srgb, var(--dot-up) 14%, transparent);
   }
 
   .tone-danger {
-    box-shadow: var(--sunken);
     color: var(--danger-text);
-    background-color: color-mix(in srgb, var(--dot-conflict) 12%, transparent);
   }
 
   .tone-success {
-    box-shadow: var(--sunken);
     color: color-mix(in srgb, var(--dot-ok) 65%, var(--ink));
-    background-color: color-mix(in srgb, var(--dot-ok) 12%, transparent);
   }
 
   .tone-accent {
-    color: var(--accent);
-    background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--ink);
   }
 </style>

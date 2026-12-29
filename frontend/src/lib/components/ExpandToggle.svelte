@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { ChevronRight } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, ChevronRight, TriangleAlert } from "@lucide/svelte";
   import type { DotTone } from "./rules/ruleUi";
-  import StatusDot from "./rules/StatusDot.svelte";
   import "./cardZones.css";
 
   interface Props {
@@ -20,6 +19,16 @@
   }
 
   let { expanded, label, count, title, controls, attention, onclick }: Props = $props();
+
+  const AttentionIcon = $derived(
+    attention === "conflict"
+      ? TriangleAlert
+      : attention === "up"
+        ? ArrowUp
+        : attention === "down"
+          ? ArrowDown
+          : null
+  );
 </script>
 
 <button
@@ -34,8 +43,10 @@
 >
   <ChevronRight size={14} aria-hidden="true" />
   {#if count !== undefined}<span class="expand-count">{count}</span>{/if}
-  {#if attention && attention !== "ok" && attention !== "idle"}
-    <span class="expand-attention"><StatusDot tone={attention} /></span>
+  {#if AttentionIcon}
+    <span class="expand-attention tone-{attention}" aria-hidden="true">
+      <AttentionIcon size={12} strokeWidth={2.25} />
+    </span>
   {/if}
 </button>
 
@@ -45,7 +56,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 3px;
     min-width: var(--card-zone-expand);
     max-width: 100%;
     height: 28px;
@@ -60,7 +71,8 @@
     cursor: pointer;
     transition:
       background-color var(--duration-fast) var(--easing-out),
-      color var(--duration-fast) var(--easing-out);
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
   }
 
   .expand-toggle:hover {
@@ -68,17 +80,21 @@
     color: var(--ink);
   }
 
+  .expand-toggle:active {
+    transform: scale(0.97);
+  }
+
   .expand-toggle:focus-visible {
     outline: none;
     box-shadow: var(--focus-ring);
   }
 
-  .expand-toggle :global(svg) {
+  .expand-toggle > :global(svg:first-child) {
     flex-shrink: 0;
     transition: transform var(--duration-fast) var(--easing-out);
   }
 
-  .expanded :global(svg) {
+  .expanded > :global(svg:first-child) {
     transform: rotate(90deg);
   }
 
@@ -86,5 +102,26 @@
     display: inline-flex;
     line-height: 0;
     pointer-events: none;
+  }
+
+  .tone-conflict {
+    color: var(--dot-conflict);
+  }
+
+  .tone-up {
+    color: var(--dot-up);
+  }
+
+  .tone-down {
+    color: var(--dot-down);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .expand-toggle,
+    .expand-toggle:active,
+    .expand-toggle > :global(svg:first-child) {
+      transform: none;
+      transition: none;
+    }
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X } from "@lucide/svelte";
+  import { AlertCircle, Check, Info, X } from "@lucide/svelte";
   import { t } from "../i18n";
 
   export interface ToastItem {
@@ -14,17 +14,24 @@
   }
 
   let { toasts, ondismiss }: Props = $props();
+
+  const ICONS = {
+    success: Check,
+    error: AlertCircle,
+    info: Info,
+  } as const;
+
+  const visible = $derived(toasts.slice(-3));
 </script>
 
-<div class="toast-container" aria-live="polite">
-  {#each toasts.slice(-3) as toast (toast.id)}
-    <div class="toast">
-      <span
-        class="status-dot"
-        class:dot-ok={toast.type === "success"}
-        class:dot-conflict={toast.type === "error"}
-        class:dot-down={toast.type === "info"}
-      ></span>
+<div class="toast-deck toast-container" aria-live="polite">
+  {#each visible as toast, idx (toast.id)}
+    {@const depth = visible.length - 1 - idx}
+    {@const Icon = ICONS[toast.type]}
+    <div class="toast" style="--depth: {depth};">
+      <span class="toast-icon tone-{toast.type}" aria-hidden="true">
+        <Icon size={15} />
+      </span>
       <div class="message">{toast.message}</div>
       <button
         type="button"
@@ -39,23 +46,20 @@
 </div>
 
 <style>
-  .toast-container {
+  .toast-deck {
     position: fixed;
-    bottom: var(--space-8);
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
+    bottom: calc(var(--statusbar-height) + var(--space-4));
+    right: var(--space-4);
+    display: grid;
+    justify-items: end;
+    align-items: end;
     z-index: 200;
     pointer-events: none;
-    width: 100%;
-    max-width: 420px;
-    padding: 0 var(--space-4);
+    width: min(380px, calc(100vw - var(--space-8)));
   }
 
   .toast {
+    grid-area: 1 / 1;
     pointer-events: auto;
     width: 100%;
     display: flex;
@@ -65,44 +69,60 @@
     border-radius: var(--radius-lg);
     background-color: var(--surface);
     color: var(--ink);
+    opacity: 1;
     box-shadow: var(--elev-3);
     font-size: var(--text-sm);
-    animation: fadeIn var(--duration-fast) var(--easing-out);
+    z-index: calc(10 - var(--depth));
+    transform-origin: bottom right;
+    transform: translateY(calc(var(--depth) * -8px)) scale(calc(1 - var(--depth) * 0.04));
+    transition: transform var(--motion-slide) var(--ease-out-expo);
+    animation: toastEnter var(--motion-popover) var(--ease-out-expo);
   }
 
-  @keyframes fadeIn {
+  .toast-deck:hover,
+  .toast-deck:focus-within {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .toast-deck:hover .toast,
+  .toast-deck:focus-within .toast {
+    transform: translateY(0) scale(1);
+  }
+
+  @keyframes toastEnter {
     from {
-      opacity: 0;
-      transform: translateY(6px);
+      transform: translateY(10px) scale(0.97);
     }
     to {
-      opacity: 1;
-      transform: translateY(0);
+      transform: translateY(calc(var(--depth) * -8px)) scale(calc(1 - var(--depth) * 0.04));
     }
   }
 
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--radius-full);
+  .toast-icon {
+    display: inline-flex;
+    align-items: center;
     flex-shrink: 0;
   }
 
-  .dot-ok {
-    background-color: var(--dot-ok);
+  .tone-success {
+    color: var(--dot-ok);
   }
 
-  .dot-conflict {
-    background-color: var(--dot-conflict);
+  .tone-error {
+    color: var(--danger-text);
   }
 
-  .dot-down {
-    background-color: var(--dot-down);
+  .tone-info {
+    color: var(--dot-down);
   }
 
   .message {
     flex: 1;
+    min-width: 0;
     line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 
   .close-btn {
@@ -114,15 +134,33 @@
     display: flex;
     align-items: center;
     border-radius: var(--radius-xs);
+    transition:
+      color var(--duration-fast) var(--easing-out),
+      background-color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
   }
 
   .close-btn:hover {
     color: var(--ink);
+    background-color: var(--surface-sunken);
+  }
+
+  .close-btn:active {
+    transform: scale(0.97);
+  }
+
+  .close-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .toast {
+    .toast,
+    .close-btn,
+    .close-btn:active {
       animation: none;
+      transition: none;
+      transform: none;
     }
   }
 </style>

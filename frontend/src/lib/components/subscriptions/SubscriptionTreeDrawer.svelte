@@ -4,7 +4,9 @@
   import { Check, ChevronDown, ChevronRight, Lock, X } from "@lucide/svelte";
   import type { service } from "../../../../wailsjs/go/models";
   import { api } from "../../api";
+  import { portal } from "../../actions/portal";
   import { t } from "../../i18n";
+  import { MOTION_OVERLAY_MS, createPresence } from "../../motion/presence.svelte";
   import { appState } from "../../stores/appState.svelte";
   import Button from "../Button.svelte";
   import IconButton from "../IconButton.svelte";
@@ -39,7 +41,14 @@
   const filtering = $derived(query.trim().length > 0);
   const totalCount = $derived(countNodes(tree));
   const selectedNode = $derived(findNode(tree, selectedPath));
-  const subscriptionId = $derived(open ? (subscription?.id ?? null) : null);
+  const isOpen = $derived(open && Boolean(subscription));
+  const presence = createPresence(() => isOpen, MOTION_OVERLAY_MS);
+  let lastSubscription = $state<service.SubscriptionInfo | null>(null);
+  $effect(() => {
+    if (subscription) lastSubscription = subscription;
+  });
+  const displaySubscription = $derived(subscription ?? lastSubscription);
+  const subscriptionId = $derived(isOpen ? (subscription?.id ?? null) : null);
 
   $effect(() => {
     const id = subscriptionId;
@@ -192,10 +201,18 @@
   {/each}
 {/snippet}
 
-{#if open && subscription}
-  <div class="backdrop" role="presentation" onclick={handleBackdropClick}>
+{#if presence.mounted && displaySubscription}
+  <div
+    class="backdrop"
+    data-state={presence.state}
+    inert={!isOpen || undefined}
+    use:portal
+    role="presentation"
+    onclick={handleBackdropClick}
+  >
     <div
       class="drawer"
+      data-state={presence.state}
       role="dialog"
       aria-modal="true"
       aria-labelledby="subscription-tree-title"
@@ -205,9 +222,9 @@
       <header class="drawer-header">
         <div class="header-text">
           <h2 id="subscription-tree-title" class="drawer-title">
-            {t("subscriptions.tree.title", { name: subscription.name })}
+            {t("subscriptions.tree.title", { name: displaySubscription.name })}
           </h2>
-          <span class="header-sub">{subscription.url}</span>
+          <span class="header-sub">{displaySubscription.url}</span>
         </div>
         <IconButton label={t("common.close")} onclick={onclose}>
           <X size={18} />
@@ -270,6 +287,12 @@
     display: flex;
     justify-content: flex-end;
     z-index: 90;
+    animation: backdropEnter var(--motion-overlay) var(--ease-out-expo) both;
+  }
+
+  .backdrop[data-state="closing"] {
+    pointer-events: none;
+    animation: backdropExit var(--motion-overlay) var(--ease-exit) both;
   }
 
   .drawer {
@@ -282,18 +305,47 @@
     box-shadow: var(--elev-3);
     border-top-left-radius: var(--radius-xl);
     border-bottom-left-radius: var(--radius-xl);
-    animation: drawerEnter var(--duration-normal) var(--easing-out);
+    animation: drawerEnter var(--motion-overlay) var(--ease-out-expo) both;
     outline: none;
+  }
+
+  .drawer[data-state="closing"] {
+    animation: drawerExit var(--motion-overlay) var(--ease-exit) both;
+  }
+
+  @keyframes backdropEnter {
+    from {
+      background-color: transparent;
+    }
+    to {
+      background-color: var(--backdrop-overlay);
+    }
+  }
+
+  @keyframes backdropExit {
+    from {
+      background-color: var(--backdrop-overlay);
+    }
+    to {
+      background-color: transparent;
+    }
   }
 
   @keyframes drawerEnter {
     from {
-      opacity: 0;
-      transform: translateX(16px);
+      transform: translateX(100%);
     }
     to {
-      opacity: 1;
       transform: translateX(0);
+    }
+  }
+
+  @keyframes drawerExit {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(100%);
     }
   }
 
@@ -469,26 +521,19 @@
     flex-shrink: 0;
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
-    padding: 1px var(--space-2);
-    border-radius: var(--radius-xs);
-    background-color: var(--surface);
-    box-shadow: var(--elev-1);
-    color: var(--text-subtle);
+    color: var(--text-muted);
   }
 
-  .kind-badge.kind-skill,
   .node-icon.kind-skill {
-    color: var(--dot-up);
+    color: color-mix(in srgb, var(--dot-up) 65%, var(--ink));
   }
 
-  .kind-badge.kind-mcp,
   .node-icon.kind-mcp {
-    color: var(--dot-down);
+    color: color-mix(in srgb, var(--dot-down) 65%, var(--ink));
   }
 
-  .kind-badge.kind-instructions,
   .node-icon.kind-instructions {
-    color: var(--dot-ok);
+    color: color-mix(in srgb, var(--dot-ok) 65%, var(--ink));
   }
 
   .selection-bar {
@@ -510,9 +555,7 @@
 
   .selection-label {
     font-size: var(--text-xs);
-    color: var(--text-subtle);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    color: var(--text-muted);
   }
 
   .selection-path {
@@ -552,7 +595,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .drawer {
+    .backdrop,
+    .backdrop[data-state="closing"],
+    .drawer,
+    .drawer[data-state="closing"] {
       animation: none;
     }
   }

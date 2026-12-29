@@ -60,7 +60,8 @@
     transition:
       background-color var(--duration-fast) var(--easing-out),
       box-shadow var(--duration-fast) var(--easing-out),
-      color var(--duration-fast) var(--easing-out);
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
   }
 
   .icon-btn:focus-visible {
@@ -86,5 +87,14 @@
   .icon-btn:active:not(:disabled) {
     background-color: var(--surface-sunken);
     box-shadow: var(--pressed);
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .icon-btn,
+    .icon-btn:active:not(:disabled) {
+      transform: none;
+      transition: none;
+    }
   }
 </style>

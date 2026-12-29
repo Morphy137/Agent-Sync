@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { AlertCircle, Check, Info, TriangleAlert } from "@lucide/svelte";
   import Button from "./Button.svelte";
 
   interface Props {
@@ -10,20 +11,24 @@
   }
 
   let { variant = "info", title, message, actionLabel, onaction }: Props = $props();
+
+  const ICONS = {
+    info: Info,
+    warning: TriangleAlert,
+    danger: AlertCircle,
+    success: Check,
+  } as const;
+
+  const VariantIcon = $derived(ICONS[variant]);
 </script>
 
 <div class="banner" role="alert">
-  <span
-    class="status-dot"
-    class:dot-down={variant === "info"}
-    class:dot-up={variant === "warning"}
-    class:dot-conflict={variant === "danger"}
-    class:dot-ok={variant === "success"}
-  ></span>
+  <span class="banner-icon tone-{variant}" aria-hidden="true">
+    <VariantIcon size={15} />
+  </span>
 
   <div class="content">
     <span class="title">{title}</span>
-    <span class="sep">·</span>
     <span class="message">{message}</span>
   </div>
 
@@ -49,27 +54,26 @@
     font-size: var(--text-xs);
   }
 
-  .status-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: var(--radius-full);
+  .banner-icon {
+    display: inline-flex;
+    align-items: center;
     flex-shrink: 0;
   }
 
-  .dot-down {
-    background-color: var(--dot-down);
+  .tone-info {
+    color: var(--dot-down);
   }
 
-  .dot-up {
-    background-color: var(--dot-up);
+  .tone-warning {
+    color: var(--dot-up);
   }
 
-  .dot-conflict {
-    background-color: var(--dot-conflict);
+  .tone-danger {
+    color: var(--danger-text);
   }
 
-  .dot-ok {
-    background-color: var(--dot-ok);
+  .tone-success {
+    color: var(--dot-ok);
   }
 
   .content {
@@ -84,10 +88,6 @@
   .title {
     font-weight: var(--weight-semibold);
     color: var(--ink);
-  }
-
-  .sep {
-    color: var(--text-subtle);
   }
 
   .message {

@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { TriangleAlert } from "@lucide/svelte";
   import type { rules } from "../../../../wailsjs/go/models";
   import { t } from "../../i18n";
   import CollisionList from "./CollisionList.svelte";
-  import StatusDot from "./StatusDot.svelte";
 
   interface Props {
     collisions: rules.Collision[];
@@ -15,7 +15,9 @@
 
 <section class="collision-banner" role="alert" aria-labelledby="collision-banner-title">
   <header class="banner-head">
-    <StatusDot tone="conflict" />
+    <span class="banner-icon" aria-hidden="true">
+      <TriangleAlert size={16} />
+    </span>
     <h3 id="collision-banner-title" class="banner-title">
       {t(`rules.collisions.banner_title_${collisions.length === 1 ? "one" : "other"}`, { count: collisions.length })}
     </h3>
@@ -38,7 +40,14 @@
   .banner-head {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .banner-icon {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    color: var(--danger-text);
   }
 
   .banner-title {

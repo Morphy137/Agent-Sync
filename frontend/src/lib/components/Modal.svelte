@@ -3,6 +3,8 @@
   import { X } from "@lucide/svelte";
   import IconButton from "./IconButton.svelte";
   import { t } from "../i18n";
+  import { portal } from "../actions/portal";
+  import { MOTION_OVERLAY_MS, createPresence } from "../motion/presence.svelte";
   import { overlay } from "./overlay";
   import { backdropDismiss, confirmDiscard } from "./dismiss";
 
@@ -19,6 +21,8 @@
 
   let { open, title, onclose, size = "md", dirty = false, children }: Props = $props();
 
+  const presence = createPresence(() => open, MOTION_OVERLAY_MS);
+
   function requestClose() {
     if (confirmDiscard(dirty)) onclose();
   }
@@ -26,11 +30,19 @@
   const backdrop = backdropDismiss(() => requestClose());
 </script>
 
-{#if open}
-  <div class="backdrop" {...backdrop} role="presentation">
+{#if presence.mounted}
+  <div
+    class="backdrop"
+    data-state={presence.state}
+    inert={!open || undefined}
+    use:portal
+    {...backdrop}
+    role="presentation"
+  >
     <div
       class="dialog"
       class:dialog-lg={size === "lg"}
+      data-state={presence.state}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -62,6 +74,12 @@
     justify-content: center;
     padding-top: 8vh;
     z-index: 100;
+    animation: backdropEnter var(--motion-overlay) var(--ease-out-expo) both;
+  }
+
+  .backdrop[data-state="closing"] {
+    pointer-events: none;
+    animation: backdropExit var(--motion-overlay) var(--ease-exit) both;
   }
 
   .dialog {
@@ -74,7 +92,11 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: modalEnter var(--duration-normal) var(--easing-out);
+    animation: modalEnter var(--motion-overlay) var(--ease-out-expo) both;
+  }
+
+  .dialog[data-state="closing"] {
+    animation: modalExit var(--motion-overlay) var(--ease-exit) both;
   }
 
   .dialog.dialog-lg {
@@ -87,14 +109,39 @@
     min-height: 0;
   }
 
-  @keyframes modalEnter {
+  @keyframes backdropEnter {
     from {
-      opacity: 0;
-      transform: scale(0.98);
+      background-color: transparent;
     }
     to {
-      opacity: 1;
-      transform: scale(1);
+      background-color: var(--backdrop-overlay);
+    }
+  }
+
+  @keyframes backdropExit {
+    from {
+      background-color: var(--backdrop-overlay);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+
+  @keyframes modalEnter {
+    from {
+      transform: translateY(8px) scale(0.97);
+    }
+    to {
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes modalExit {
+    from {
+      transform: translateY(0) scale(1);
+    }
+    to {
+      transform: translateY(6px) scale(0.97);
     }
   }
 
@@ -119,7 +166,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .dialog {
+    .backdrop,
+    .backdrop[data-state="closing"],
+    .dialog,
+    .dialog[data-state="closing"] {
       animation: none;
     }
   }

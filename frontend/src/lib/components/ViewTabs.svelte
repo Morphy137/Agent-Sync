@@ -22,25 +22,43 @@
 
   let track = $state<HTMLDivElement | undefined>();
   const buttons: HTMLButtonElement[] = $state([]);
-  let thumb = $state({ left: 0, width: 0, ready: false });
+  let thumb = $state({ left: 0, width: 0, ready: false, animated: false });
+  let snapFrame: number | null = null;
 
   /** Tabs have different widths, so the sliding thumb is measured from the active button. */
-  function measure() {
+  function measure(silent = false) {
     const active = buttons[tabs.findIndex((tab) => tab.id === value)];
     if (!active) return;
-    thumb = { left: active.offsetLeft, width: active.offsetWidth, ready: true };
+    if (silent) {
+      thumb = { left: active.offsetLeft, width: active.offsetWidth, ready: true, animated: false };
+      if (snapFrame !== null) cancelAnimationFrame(snapFrame);
+      if (typeof requestAnimationFrame !== "undefined") {
+        snapFrame = requestAnimationFrame(() => {
+          snapFrame = null;
+          thumb = { ...thumb, animated: true };
+        });
+      }
+      return;
+    }
+    thumb = { left: active.offsetLeft, width: active.offsetWidth, ready: true, animated: thumb.animated };
   }
 
   $effect(() => {
     void value;
-    measure();
+    measure(!thumb.ready);
   });
 
   $effect(() => {
     if (!track || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => measure());
+    const observer = new ResizeObserver(() => measure(true));
     observer.observe(track);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (snapFrame !== null) {
+        cancelAnimationFrame(snapFrame);
+        snapFrame = null;
+      }
+    };
   });
 
   /** Moving focus never switches view: opening a view can ask to discard unsaved edits. */
@@ -83,6 +101,7 @@
   <span
     class="tab-thumb"
     class:ready={thumb.ready}
+    class:animated={thumb.animated}
     style="transform: translateX({thumb.left}px); width: {thumb.width}px;"
     aria-hidden="true"
   ></span>
@@ -135,6 +154,9 @@
 
   .tab-thumb.ready {
     opacity: 1;
+  }
+
+  .tab-thumb.animated {
     transition:
       transform var(--duration-normal) var(--easing-out),
       width var(--duration-normal) var(--easing-out);
@@ -157,7 +179,12 @@
     white-space: nowrap;
     transition:
       background-color var(--duration-fast) var(--easing-out),
-      color var(--duration-fast) var(--easing-out);
+      color var(--duration-fast) var(--easing-out),
+      transform var(--duration-fast) var(--easing-out);
+  }
+
+  .view-tab:active {
+    transform: scale(0.97);
   }
 
   .view-tab:hover {
@@ -173,8 +200,11 @@
     box-shadow: var(--focus-ring);
   }
   @media (prefers-reduced-motion: reduce) {
-    .tab-thumb.ready {
+    .tab-thumb.animated,
+    .view-tab,
+    .view-tab:active {
       transition: none;
+      transform: none;
     }
   }
 </style>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/svelte";
 import RuleCard from "../src/lib/components/rules/RuleCard.svelte";
 import { setLocale } from "../src/lib/i18n";
 import { destinationSummary } from "../src/lib/components/rules/ruleUi";
@@ -103,8 +103,8 @@ describe("Rule card destinations", () => {
     expect(getByText("other/instructions.md")).toBeDefined();
 
     await fireEvent.click(expand);
-    expect(queryByText("other/instructions.md")).toBeNull();
     expect(expand.getAttribute("aria-expanded")).toBe("false");
+    await waitFor(() => expect(queryByText("other/instructions.md")).toBeNull());
   });
 
   it("keeps individual modes out of the row when destinations use different modes", async () => {
