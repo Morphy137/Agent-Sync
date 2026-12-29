@@ -1,16 +1,18 @@
 {
   "subscriptions": {
     "title": "Subscriptions",
-    "intro": "Subscribe to shared repositories and choose what to use.",
+    "intro": "External remote repositories you pull shared files from.",
     "summary": "{count} subscription(s)",
     "summary_updates": "{count} subscription(s) · {updates} with updates",
     "summary_one": "{count} subscription",
     "summary_other": "{count} subscriptions",
     "summary_updates_one": "{count} subscription · {updates} with updates",
     "summary_updates_other": "{count} subscriptions · {updates} with updates",
+    "updates_available_one": "1 with updates",
+    "updates_available_other": "{count} with updates",
     "loading": "Loading subscriptions...",
     "add_button": "Add subscription",
-    "check_all": "Check all",
+    "check_all": "Check updates",
     "empty": {
       "title": "Use configurations shared by others",
       "description": "Add a repository URL and choose what to use.",

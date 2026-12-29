@@ -1,7 +1,7 @@
 {
   "navigation": {
     "aria_label": "Main sections",
-    "rules": "Sync rules",
+    "rules": "Rules",
     "files": "Files",
     "subscriptions": "Subscriptions",
     "locations": "Locations"

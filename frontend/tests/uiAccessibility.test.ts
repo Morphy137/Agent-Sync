@@ -14,7 +14,7 @@ describe("keyboard navigation", () => {
     setLocale("en");
     const onchange = vi.fn();
     const { getByRole } = render(ViewTabs, { value: "rules", onchange });
-    const first = getByRole("tab", { name: "Sync rules" });
+    const first = getByRole("tab", { name: "Rules" });
     first.focus();
     await fireEvent.keyDown(first, { key: "ArrowRight" });
     expect(document.activeElement).toBe(getByRole("tab", { name: "Files" }));

@@ -1,8 +1,8 @@
 {
   "files": {
     "title": "Archivos",
-    "intro": "Explora y edita los archivos de tus repositorios.",
-    "roots": "Repositorios",
+    "intro": "Explora y edita los archivos de origen que sincronizan tus reglas.",
+    "roots": "Carpetas de origen",
     "back": "Atrás",
     "home": "Todos los repositorios",
     "refresh": "Actualizar archivos",

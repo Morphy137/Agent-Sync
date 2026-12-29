@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { Sparkles, GitFork, MapPin, RefreshCw, Rss, CircleCheck } from "@lucide/svelte";
+  import { Compass, GitFork, MapPin, RefreshCw, Rss, CircleCheck } from "@lucide/svelte";
   import { t } from "../i18n";
   import { appState, type AppView } from "../stores/appState.svelte";
   import Button from "./Button.svelte";
   import { overlay } from "./overlay";
+  import { createPresence, MOTION_OVERLAY_MS } from "../motion/presence.svelte";
 
   interface Props {
     open: boolean;
@@ -14,19 +15,21 @@
 
   interface Step {
     id: string;
-    icon: typeof Sparkles;
+    icon: typeof Compass;
     /** Tab shown behind the card so the user sees what the step talks about. */
     view?: AppView;
   }
 
   const STEPS: Step[] = [
-    { id: "welcome", icon: Sparkles },
+    { id: "welcome", icon: Compass },
     { id: "rules", icon: GitFork, view: "rules" },
     { id: "locations", icon: MapPin, view: "locations" },
     { id: "sync", icon: RefreshCw },
     { id: "subscriptions", icon: Rss, view: "subscriptions" },
     { id: "done", icon: CircleCheck, view: "rules" },
   ];
+
+  const presence = createPresence(() => open, MOTION_OVERLAY_MS);
 
   let index = $state(0);
   let wasOpen = false;
@@ -63,14 +66,16 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-{#if open}
-  <div class="tutorial-backdrop" role="presentation">
+{#if presence.mounted}
+  <div class="tutorial-backdrop" data-state={presence.state} role="presentation">
     <div
       class="tutorial-card"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("tutorial.aria_label")}
-      aria-describedby="tutorial-body"
+      data-state={presence.state}
+      role={presence.open ? "dialog" : undefined}
+      aria-modal={presence.open ? "true" : undefined}
+      aria-label={presence.open ? t("tutorial.aria_label") : undefined}
+      aria-describedby={presence.open ? "tutorial-body" : undefined}
+      aria-hidden={!presence.open}
       tabindex="-1"
       use:overlay={() => onfinish()}
     >
@@ -123,6 +128,16 @@
     justify-content: center;
     padding-bottom: 12vh;
     background-color: var(--backdrop-overlay);
+    transition: background-color var(--motion-overlay) var(--ease-out-expo);
+  }
+
+  .tutorial-backdrop[data-state="open"] {
+    animation: backdropIn var(--motion-overlay) var(--ease-out-expo);
+  }
+
+  .tutorial-backdrop[data-state="closing"] {
+    background-color: transparent;
+    pointer-events: none;
   }
 
   .tutorial-card {
@@ -136,7 +151,18 @@
     background-color: var(--surface);
     border-radius: var(--radius-xl);
     box-shadow: var(--elev-3);
-    animation: tutorialEnter var(--duration-normal) var(--easing-out);
+    transition:
+      opacity var(--motion-overlay) var(--ease-out-expo),
+      transform var(--motion-overlay) var(--ease-out-expo);
+  }
+
+  .tutorial-card[data-state="open"] {
+    animation: tutorialEnter var(--motion-overlay) var(--ease-out-expo);
+  }
+
+  .tutorial-card[data-state="closing"] {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
   }
 
   .tutorial-icon {
@@ -198,20 +224,31 @@
     gap: var(--space-2);
   }
 
+  @keyframes backdropIn {
+    from {
+      background-color: transparent;
+    }
+    to {
+      background-color: var(--backdrop-overlay);
+    }
+  }
+
   @keyframes tutorialEnter {
     from {
       opacity: 0;
-      transform: translateY(8px);
+      transform: translate3d(0, 12px, 0) scale(0.98);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translate3d(0, 0, 0) scale(1);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .tutorial-backdrop,
     .tutorial-card {
       animation: none;
+      transition: none;
     }
   }
 </style>

@@ -9,23 +9,23 @@
     "steps": {
       "welcome": {
         "title": "Welcome to AgentSync",
-        "body": "Keep files and folders in sync across places and computers."
+        "body": "Sync your files locally or with a remote repository, and use Rules to define where each file goes."
       },
       "rules": {
         "title": "Rules",
-        "body": "A rule copies one file or folder to several places, each with its own name."
+        "body": "Define where each source file or folder syncs across your agents and folders."
       },
       "locations": {
         "title": "Locations",
-        "body": "Name your folders once per PC. Rules use those names."
+        "body": "Map folders on this PC (agents and tools) so rules can target them on every computer."
       },
       "sync": {
         "title": "Sync",
-        "body": "Sync applies changes and uploads them if a remote is configured. Files are backed up before they are overwritten."
+        "body": "Apply rules locally and sync with your remote when connected. Replaced files are backed up first."
       },
       "subscriptions": {
         "title": "Subscriptions",
-        "body": "Follow shared repositories and bring only what you need."
+        "body": "Follow external remote repositories and pull shared files into your rules."
       },
       "done": {
         "title": "All set",

@@ -1,15 +1,17 @@
 {
   "rules": {
-    "title": "Sync rules",
-    "intro": "Copy a file or folder to several places.",
+    "title": "Rules",
+    "intro": "Define where each file or folder syncs across your agents and folders.",
     "summary": "{rules} rules · {pending} pending · {conflicts} need review",
     "summary_one": "{rules} rule · {pending} · {conflicts} need review",
     "summary_other": "{rules} rules · {pending} · {conflicts} need review",
+    "summary_conflicts_one": "{count} needs review",
+    "summary_conflicts_other": "{count} need review",
     "pending_one": "{count} pending",
     "pending_other": "{count} pending",
     "loading": "Loading rules...",
     "new_button": "New rule",
-    "sync_button": "Sync rules",
+    "sync_button": "Apply rules now",
     "search": {
       "placeholder": "Search rules",
       "aria": "Search rules",

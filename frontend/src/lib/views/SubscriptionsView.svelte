@@ -3,7 +3,7 @@
   import ViewHeader from "../components/ViewHeader.svelte";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { BellRing, Link2, ListFilter, Plus, RefreshCw, Rss } from "@lucide/svelte";
+  import { BellRing, CloudDownload, Link2, ListFilter, Plus, Rss } from "@lucide/svelte";
   import type { service, subscriptions } from "../../../wailsjs/go/models";
   import { api } from "../api";
   import { fileNavigation, type FileDiff } from "../diff/types";
@@ -259,16 +259,12 @@
   <ViewHeader
     title={t("subscriptions.title")}
     titleId="subscriptions-title"
-    summary={items.length > 0
-      ? pendingUpdates > 0
-        ? t(`subscriptions.summary_updates_${items.length === 1 ? "one" : "other"}`, {
-            count: items.length,
-            updates: pendingUpdates,
-          })
-        : t(`subscriptions.summary_${items.length === 1 ? "one" : "other"}`, {
-            count: items.length,
-          })
+    summary={pendingUpdates > 0
+      ? t(`subscriptions.updates_available_${pendingUpdates === 1 ? "one" : "other"}`, {
+          count: pendingUpdates,
+        })
       : undefined}
+    intro={items.length > 0 ? t("subscriptions.intro") : undefined}
     primaryLabel={t("subscriptions.add_button")}
     onprimary={() => (addOpen = true)}
   >
@@ -279,7 +275,7 @@
           disabled={checkingAll}
           onclick={handleCheckAll}
         >
-          <RefreshCw size={16} class={checkingAll ? "spin" : ""} />
+          <CloudDownload size={16} />
         </IconButton>
       {/if}
     {/snippet}
@@ -324,7 +320,6 @@
       </Button>
     </div>
   {:else}
-    <p class="view-intro">{t("subscriptions.intro")}</p>
     <div class="grid">
       {#each items as item (item.id)}
         <SubscriptionCard
@@ -401,13 +396,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .view-intro {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    line-height: 1.55;
   }
 
   .loading {

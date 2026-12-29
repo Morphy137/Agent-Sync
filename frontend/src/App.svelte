@@ -17,7 +17,6 @@
   import NotificationCenter, {
     type AppNotification,
   } from "./lib/components/notifications/NotificationCenter.svelte";
-  import AddRemoteModal from "./lib/components/AddRemoteModal.svelte";
   import GitIdentityModal from "./lib/components/GitIdentityModal.svelte";
   import Toast from "./lib/components/Toast.svelte";
   import Spinner from "./lib/components/Spinner.svelte";
@@ -39,6 +38,24 @@
 
   let connectRemoteOpen = $state(false);
   let repoChangesOpen = $state(false);
+  let returnToSettings = $state(false);
+
+  const remoteModalOpen = $derived(connectRemoteOpen || appState.addRemoteModalOpen);
+
+  function openConnectRemote(fromSettings = false) {
+    returnToSettings = fromSettings;
+    if (fromSettings) appState.settingsDrawerOpen = false;
+    connectRemoteOpen = true;
+  }
+
+  function closeConnectRemote() {
+    connectRemoteOpen = false;
+    appState.addRemoteModalOpen = false;
+    if (returnToSettings) {
+      returnToSettings = false;
+      appState.settingsDrawerOpen = true;
+    }
+  }
 
   onMount(() => {
     void appState
@@ -138,28 +155,7 @@
     }
   }
 
-  async function handleInitRepo() {
-    try {
-      await api.initRepository();
-      await appState.refreshAll();
-      appState.addToast("success", t("toasts.init_repo_success"));
-    } catch (err) {
-      appState.showError(err);
-    }
-  }
-
-  async function handleAddRemote(url: string) {
-    try {
-      await api.addRemote(url);
-      appState.addRemoteModalOpen = false;
-      await appState.refreshAll();
-      appState.addToast("success", t("toasts.add_remote_success"));
-    } catch (err) {
-      appState.showError(err);
-    }
-  }
-
-  /** Repository state shown as notifications (bell + closable popup) instead of page banners. */
+  /** App updates and rule notifications (Git/remote lifecycle is surfaced in the TitleBar). */
   const updateNotification = $derived.by((): AppNotification[] => {
     const release = updateState.status?.release;
     if (!updateState.available || !release) return [];
@@ -183,84 +179,15 @@
     ];
   });
 
-  const repoNotifications = $derived.by((): AppNotification[] => {
-    if (!appState.config?.rootPath) return [];
-    const git = appState.gitInfo;
-    const plan = appState.statusPlan;
-    const connect = {
-      label: t("remote.banner.connect"),
-      primary: true,
-      onclick: () => (connectRemoteOpen = true),
-    };
-    if (git && !git.isRepo) {
-      return [
-        {
-          id: "not_repo",
-          variant: "warning",
-          title: t("banners.not_repo.title"),
-          message: t("banners.not_repo.message"),
-          actions: [{ label: t("banners.not_repo.button_init"), onclick: handleInitRepo }, connect],
-        },
-      ];
-    }
-    const items: AppNotification[] = [];
-    if (git && !git.hasUpstream) {
-      items.push({
-        id: "no_remote",
-        variant: "info",
-        title: t("banners.no_remote.title"),
-        message: t("banners.no_remote.message"),
-        actions: [connect],
-      });
-    }
-    if (plan && plan.behind > 0) {
-      items.push({
-        id: "remote_changes",
-        variant: "info",
-        title: t("banners.remote_changes.title"),
-        message: t("banners.remote_changes.message"),
-        actions: [
-          { label: t("remote.banner.review"), onclick: () => (repoChangesOpen = true) },
-          {
-            label: t("banners.remote_changes.button_sync"),
-            primary: true,
-            onclick: handleSyncClick,
-          },
-        ],
-      });
-    }
-    const localCount = plan?.commitPreview?.length ?? 0;
-    if (localCount > 0) {
-      items.push({
-        id: "local_changes",
-        variant: "info",
-        title: t("remote.banner.local_changes_title"),
-        message: t(`remote.banner.local_changes_message_${localCount === 1 ? "one" : "other"}`, {
-          count: localCount,
-        }),
-        actions: [
-          {
-            label: t("remote.banner.review"),
-            primary: true,
-            onclick: () => (repoChangesOpen = true),
-          },
-        ],
-      });
-    }
-    return items;
-  });
-
-  const allNotifications = $derived([
-    ...updateNotification,
-    ...repoNotifications,
-    ...(appState.ruleNotifications ?? []),
-  ]);
+  const allNotifications = $derived([...updateNotification, ...(appState.ruleNotifications ?? [])]);
 </script>
 
 <div class="app-layout">
   <TitleBar
     onsync={handleSyncClick}
     oncheckRemote={() => appState.checkRemote()}
+    onconnectRemote={() => openConnectRemote(false)}
+    onreviewChanges={() => (repoChangesOpen = true)}
     onopenSettings={() => (appState.settingsDrawerOpen = true)}
     onchangeRoot={handleSelectRoot}
   >
@@ -290,15 +217,19 @@
         </div>
 
         <div class="view-area">
-          {#if appState.activeView === "rules"}
-            <RulesView />
-          {:else if appState.activeView === "files"}
-            <FilesView />
-          {:else if appState.activeView === "subscriptions"}
-            <SubscriptionsView />
-          {:else if appState.activeView === "locations"}
-            <LocationsView />
-          {/if}
+          {#key appState.activeView}
+            <div class="view-transition">
+              {#if appState.activeView === "rules"}
+                <RulesView />
+              {:else if appState.activeView === "files"}
+                <FilesView />
+              {:else if appState.activeView === "subscriptions"}
+                <SubscriptionsView />
+              {:else if appState.activeView === "locations"}
+                <LocationsView />
+              {/if}
+            </div>
+          {/key}
         </div>
       {:else if appState.config}
         <WelcomeView onsuccess={handleWelcomeSuccess} />
@@ -342,12 +273,7 @@
   <SettingsDrawer
     open={appState.settingsDrawerOpen}
     onclose={() => (appState.settingsDrawerOpen = false)}
-  />
-
-  <AddRemoteModal
-    open={appState.addRemoteModalOpen}
-    onclose={() => (appState.addRemoteModalOpen = false)}
-    onsubmit={handleAddRemote}
+    onconnectRemote={() => openConnectRemote(true)}
   />
 
   <GitIdentityModal
@@ -361,10 +287,12 @@
   <RuleEditorModal />
 
   <ConnectRemoteModal
-    open={connectRemoteOpen}
-    onclose={() => (connectRemoteOpen = false)}
+    open={remoteModalOpen}
+    onclose={closeConnectRemote}
     onreview={() => {
+      returnToSettings = false;
       connectRemoteOpen = false;
+      appState.addRemoteModalOpen = false;
       repoChangesOpen = true;
     }}
   />
@@ -429,6 +357,31 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  .view-transition {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-height: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .view-transition {
+      animation: viewLift var(--motion-slide) var(--ease-out-expo);
+    }
+  }
+
+  @keyframes viewLift {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
   }
 
   :global(.spin) {
