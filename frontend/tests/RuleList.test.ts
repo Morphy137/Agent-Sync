@@ -363,6 +363,55 @@ describe("Compact rule list", () => {
     expect(state.querySelector("svg")).not.toBeNull();
     expect(state.classList.contains("state-conflict")).toBe(true);
   });
+
+  it("forwards contextmenu events with default prevented and propagation stopped", () => {
+    const oncontextmenu = vi.fn();
+    const { getByRole } = render(RuleCard, {
+      status: {
+        rule: {
+          id: "r1",
+          name: "Agent instructions",
+          enabled: true,
+          source: { origin: "repo", path: "shared/AGENTS.md" },
+          kind: "auto",
+          destinations: [firstDestination],
+        },
+        scope: "repo",
+        detectedKind: "instructions",
+        destinations: [
+          {
+            ruleId: "r1",
+            destId: "d1",
+            state: "ready",
+            targetRoot: "C:/home/.claude",
+            files: [file],
+          },
+        ],
+      } as any,
+      sourcePath,
+      compact: true,
+      ontoggle: vi.fn(),
+      onedit: vi.fn(),
+      onduplicate: vi.fn(),
+      ondelete: vi.fn(),
+      onopen: vi.fn(),
+      onview: vi.fn(),
+      onreview: vi.fn(),
+      oncontextmenu,
+    });
+    const card = getByRole("article", { name: "Agent instructions" });
+    const event = new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: 30,
+      clientY: 40,
+    });
+    const stopSpy = vi.spyOn(event, "stopPropagation");
+    card.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(stopSpy).toHaveBeenCalledOnce();
+    expect(oncontextmenu).toHaveBeenCalledWith(event);
+  });
 });
 
 function getAllByRoleIn(menu: HTMLElement): HTMLElement[] {
