@@ -334,19 +334,26 @@ describe("SettingsDrawer.svelte", () => {
       mockApi.getStartupStatus.mockResolvedValue({ supported: false, enabled: false });
       const { getByRole, findByText } = renderDrawer();
 
-      expect(await findByText("Not available in development builds.")).toBeDefined();
       const startup = getByRole("switch", { name: START_WITH_WINDOWS }) as HTMLButtonElement;
-      expect(startup.disabled).toBe(true);
+      await waitFor(() => expect(startup.disabled).toBe(true));
+      const bgSection = getByRole("switch", { name: AUTO_APPLY }).closest("section")!;
+      await fireEvent.click(bgSection.querySelector<HTMLButtonElement>(".help-trigger")!);
+      expect(await findByText("Not available in development builds.")).toBeDefined();
       await fireEvent.click(startup);
       await new Promise((resolve) => setTimeout(resolve, 50));
       expect(mockApi.updateSettings).not.toHaveBeenCalled();
     });
 
     it("explain what the startup entry does with the tray on or off", async () => {
-      const { getByRole, getByText } = renderDrawer();
+      const { getByRole, getByText, findByText } = renderDrawer();
+      const bgSection = getByRole("switch", { name: AUTO_APPLY }).closest("section")!;
+      const helpBtn = bgSection.querySelector<HTMLButtonElement>(".help-trigger")!;
+      await fireEvent.click(helpBtn);
       expect(getByText("Starts minimized when you sign in.")).toBeDefined();
+      await fireEvent.click(helpBtn);
       await fireEvent.click(getByRole("switch", { name: CLOSE_TO_TRAY }));
-      expect(getByText("Starts hidden in the tray when you sign in.")).toBeDefined();
+      await fireEvent.click(helpBtn);
+      expect(await findByText("Starts hidden in the system tray when you sign in.")).toBeDefined();
     });
   });
 

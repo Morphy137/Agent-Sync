@@ -1,5 +1,6 @@
 <script lang="ts">
   import ViewHeader from "../components/ViewHeader.svelte";
+  import HelpPopover, { type HelpCase } from "../components/HelpPopover.svelte";
   import { untrack } from "svelte";
   import { FolderOpen, Pencil, Trash2, FileCog, ScanSearch, TriangleAlert } from "@lucide/svelte";
   import type { service } from "../../../wailsjs/go/models";
@@ -28,6 +29,22 @@
         })
       : undefined
   );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.locations.builtin_label"), description: t("help.locations.builtin_desc") },
+    { label: t("help.locations.detected_label"), description: t("help.locations.detected_desc") },
+    { label: t("help.locations.custom_label"), description: t("help.locations.custom_desc") },
+    { label: t("help.locations.unmapped_label"), description: t("help.locations.unmapped_desc") },
+  ]);
+  const agentHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.locations.agents_scan_label"),
+      description: t("help.locations.agents_scan_desc"),
+    },
+    {
+      label: t("help.locations.agents_install_label"),
+      description: t("help.locations.agents_install_desc"),
+    },
+  ]);
 
   $effect(() => {
     void appState.rulesVersion;
@@ -98,7 +115,8 @@
   <ViewHeader
     title={t("locations.title")}
     {summary}
-    intro={t("locations.intro")}
+    helpTitle={t("help.locations.title")}
+    {helpItems}
     primaryLabel={t("locations.add")}
     onprimary={startAdd}
   >
@@ -113,8 +131,8 @@
     <div class="row-title">
       <ScanSearch size={16} aria-hidden="true" />
       <h3 id="agent-integrations-title" class="card-title">{t("locations.agents_title")}</h3>
+      <HelpPopover title={t("help.locations.agents_title")} items={agentHelpItems} />
     </div>
-    <p class="hint">{t("locations.agents_description")}</p>
     <div>
       <Button variant="secondary" size="sm" onclick={scanAgents}>
         <ScanSearch size={16} aria-hidden="true" />
@@ -132,7 +150,6 @@
           <TriangleAlert size={15} aria-hidden="true" />
           <h3 class="card-title">{t("locations.unmapped_title")}</h3>
         </div>
-        <p class="hint">{t("locations.unmapped_desc")}</p>
         <ul class="list">
           {#each unmapped as loc (loc.alias)}
             <li class="row row-unmapped">

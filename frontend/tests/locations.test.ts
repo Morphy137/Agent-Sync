@@ -101,9 +101,11 @@ describe("LocationsView.svelte", () => {
   });
 
   it("explains that folders are named per computer", async () => {
-    const { findByText } = render(LocationsView);
+    const { findByText, findAllByRole } = render(LocationsView);
+    const helpButtons = await findAllByRole("button", { name: "Show details" });
+    await fireEvent.click(helpButtons[0]);
     expect(
-      await findByText("Folders on this PC (agents and tools) that rules can target.")
+      await findByText(/same short name across computers/)
     ).toBeDefined();
   });
 
@@ -152,7 +154,9 @@ describe("LocationsView.svelte", () => {
       cliFound: true,
       cliPath: "C:/old/agentsync-cli.exe",
     } as any;
-    const { getByRole, getByText } = render(LocationsView);
+    const { getByRole, findAllByRole, getByText } = render(LocationsView);
+    const helpButtons = await findAllByRole("button", { name: "Show details" });
+    await fireEvent.click(helpButtons[1]);
     expect(getByText(/creates local sync rules linked to your locations/)).toBeDefined();
     await fireEvent.click(getByRole("button", { name: "Scan agents" }));
     expect(appState.agentSetupOpen).toBe(true);

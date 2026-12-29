@@ -1,6 +1,7 @@
 <script lang="ts">
   import { warnSyncFailures } from "../syncFailures";
   import ViewHeader from "../components/ViewHeader.svelte";
+  import type { HelpCase } from "../components/HelpPopover.svelte";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { BellRing, CloudDownload, Link2, ListFilter, Plus, Rss } from "@lucide/svelte";
@@ -56,6 +57,24 @@
   const pendingUpdates = $derived(
     items.filter((item) => item.update && !item.update.offline && item.update.behind > 0).length
   );
+  const helpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.subscriptions.source_label"),
+      description: t("help.subscriptions.source_desc"),
+    },
+    {
+      label: t("help.subscriptions.manual_label"),
+      description: t("help.subscriptions.manual_desc"),
+    },
+    {
+      label: t("help.subscriptions.auto_label"),
+      description: t("help.subscriptions.auto_desc"),
+    },
+    {
+      label: t("help.subscriptions.suggestions_label"),
+      description: t("help.subscriptions.suggestions_desc"),
+    },
+  ]);
 
   $effect(() => {
     void appState.rulesVersion;
@@ -264,7 +283,8 @@
           count: pendingUpdates,
         })
       : undefined}
-    intro={items.length > 0 ? t("subscriptions.intro") : undefined}
+    helpTitle={t("help.subscriptions.title")}
+    {helpItems}
     primaryLabel={t("subscriptions.add_button")}
     onprimary={() => (addOpen = true)}
   >

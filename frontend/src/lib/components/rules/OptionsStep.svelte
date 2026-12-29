@@ -6,6 +6,7 @@
   import SegmentedControl from "../SegmentedControl.svelte";
   import Select from "../Select.svelte";
   import Switch from "../Switch.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import DirectionPicker from "./DirectionPicker.svelte";
   import RuleSummary from "./RuleSummary.svelte";
   import { destinationLabel, type DestinationDraft, type DestinationMode } from "./ruleUi";
@@ -57,12 +58,36 @@
     categoryOptions.find((option) => option.value === categoryId)?.label ?? categoryId
   );
   const directionTitleId = `direction-title-${Math.random().toString(36).slice(2, 8)}`;
+  const directionHelpItems = $derived<HelpCase[]>([
+    { label: t("help.rule_editor.two_way_label"), description: t("help.rule_editor.two_way_desc") },
+    { label: t("help.rule_editor.one_way_label"), description: t("help.rule_editor.one_way_desc") },
+    {
+      label: t("help.rule_editor.create_only_label"),
+      description: t("help.rule_editor.create_only_desc"),
+    },
+    {
+      label: t("help.rule_editor.read_only_label"),
+      description: t("help.rule_editor.read_only_desc"),
+    },
+  ]);
+  const scopeHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.rule_editor.scope_repo_label"),
+      description: t("help.rule_editor.scope_repo_desc"),
+    },
+    {
+      label: t("help.rule_editor.scope_local_label"),
+      description: t("help.rule_editor.scope_local_desc"),
+    },
+  ]);
 </script>
 
 <div class="options-step">
   <section class="section" aria-labelledby={directionTitleId}>
-    <h4 id={directionTitleId} class="section-title">{t("rules.editor.direction_title")}</h4>
-    <p class="hint">{t("rules.editor.direction_hint")}</p>
+    <div class="section-heading-row">
+      <h4 id={directionTitleId} class="section-title">{t("rules.editor.direction_title")}</h4>
+      <HelpPopover title={t("help.rule_editor.direction_title")} items={directionHelpItems} />
+    </div>
     {#each destinations as draft, index (draft.key)}
       <DirectionPicker
         {draft}
@@ -102,17 +127,17 @@
     />
 
     <div class="scope">
-      <SegmentedControl
-        label={t("rules.editor.scope_label")}
-        options={scopeOptions}
-        value={scope}
-        size="sm"
-        error={scopeError ? t(scopeError) : undefined}
-        onchange={(value) => onscope(value as RuleScope)}
-      />
-      <p class="hint">
-        {scope === "repo" ? t("rules.scope.repo_hint") : t("rules.scope.local_hint")}
-      </p>
+      <div class="scope-row">
+        <SegmentedControl
+          label={t("rules.editor.scope_label")}
+          options={scopeOptions}
+          value={scope}
+          size="sm"
+          error={scopeError ? t(scopeError) : undefined}
+          onchange={(value) => onscope(value as RuleScope)}
+        />
+        <HelpPopover title={t("help.rule_editor.scope_title")} items={scopeHelpItems} align="end" />
+      </div>
     </div>
   </section>
 
@@ -135,17 +160,17 @@
     gap: var(--space-3);
   }
 
+  .section-heading-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   .section-title {
     margin: 0;
     font-size: var(--text-sm);
     font-weight: var(--weight-semibold);
     color: var(--ink);
-  }
-
-  .hint {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
   }
 
   .row {
@@ -168,6 +193,12 @@
   .scope {
     display: flex;
     flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .scope-row {
+    display: flex;
+    align-items: flex-end;
     gap: var(--space-2);
   }
 </style>

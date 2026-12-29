@@ -7,6 +7,7 @@
   import Button from "./Button.svelte";
   import Switch from "./Switch.svelte";
   import Spinner from "./Spinner.svelte";
+  import HelpPopover, { type HelpCase } from "./HelpPopover.svelte";
   import { t } from "../i18n";
 
   interface Props {
@@ -42,6 +43,15 @@
       (!installSkill || picked.every((candidate) => candidate.canInstallSkill)) &&
       (!connectMCP || (scan?.cliFound && picked.every((candidate) => candidate.canConnectMCP)))
   );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.agent_setup.detected_label"), description: t("help.agent_setup.detected_desc") },
+    { label: t("help.agent_setup.skill_mcp_label"), description: t("help.agent_setup.skill_mcp_desc") },
+    { label: t("help.agent_setup.rules_label"), description: t("help.agent_setup.rules_desc") },
+    { label: t("help.agent_setup.safety_label"), description: t("help.agent_setup.safety_desc") },
+    ...(scan && !scan.cliFound
+      ? [{ label: t("help.agent_setup.cli_missing_label"), description: t("help.agent_setup.cli_missing_desc") }]
+      : []),
+  ]);
 
   $effect(() => {
     if (open && !wasOpen) {
@@ -126,8 +136,10 @@
   }}
 >
   <div class="setup">
-    <p>{t("agent_setup.description")}</p>
-    <p class="hint">{t("agent_setup.detection_notice")}</p>
+    <div class="setup-head">
+      <p class="hint">{t("agent_setup.open_hint")}</p>
+      <HelpPopover title={t("help.agent_setup.title")} items={helpItems} align="end" />
+    </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if result}
       <p role="status">{t("agent_setup.success", { count: result.installed?.length ?? 0 })}</p>
@@ -140,7 +152,6 @@
       {#each result.warnings ?? [] as warning, index (index)}<p class="hint">{warning}</p>{/each}
       <Button onclick={onclose}>{t("common.close")}</Button>
     {:else}
-      <p class="hint">{t("agent_setup.rules_notice")}</p>
       {#if loading}
         <div class="busy"><Spinner size="sm" /><span>{t("agent_setup.scanning")}</span></div>
       {:else if !candidates.length}
@@ -186,7 +197,6 @@
       {:else if scan?.cliPath}<p class="path">
           {t("agent_setup.cli_path", { path: scan.cliPath })}
         </p>{/if}
-      <p class="hint">{t("agent_setup.scope_notice")}</p>
       <footer>
         <Button variant="ghost" disabled={loading || applying} onclick={skip}
           >{t("agent_setup.skip")}</Button
@@ -207,6 +217,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+  }
+  .setup-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
   p {
     margin: 0;

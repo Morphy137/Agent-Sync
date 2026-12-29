@@ -2,7 +2,6 @@
   import { untrack } from "svelte";
   import {
     CircleCheck,
-    FolderCheck,
     GitBranch,
     History,
     ListChecks,
@@ -15,6 +14,7 @@
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
   import Input from "../Input.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import { isValidRemoteUrl } from "./remoteUrl";
   import { reportError } from "./reportError";
   import { changeStatusLabel, classifyGitStatus } from "./repoChanges";
@@ -44,6 +44,12 @@
   const dirty = $derived(
     result === null && !connecting && trimmedUrl !== (appState.gitInfo?.remoteUrl ?? "").trim()
   );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.connect_remote.files_label"), description: t("help.connect_remote.files_desc") },
+    { label: t("help.connect_remote.backup_label"), description: t("help.connect_remote.backup_desc") },
+    { label: t("help.connect_remote.review_label"), description: t("help.connect_remote.review_desc") },
+    { label: t("help.connect_remote.url_label"), description: t("help.connect_remote.url_desc") },
+  ]);
 
   $effect(() => {
     if (!open) return;
@@ -141,24 +147,12 @@
     </div>
   {:else}
     <form class="connect-form" onsubmit={handleSubmit} novalidate>
-      <p class="intro">
-        {folderIsRepo ? t("remote.connect.intro_repo") : t("remote.connect.intro_not_repo")}
-      </p>
-
-      <ul class="guarantees">
-        <li>
-          <FolderCheck size={15} />
-          <span>{t("remote.connect.point_keep_files")}</span>
-        </li>
-        <li>
-          <ListChecks size={15} />
-          <span>{t("remote.connect.point_review")}</span>
-        </li>
-        <li>
-          <History size={15} />
-          <span>{t("remote.connect.point_backup_branch")}</span>
-        </li>
-      </ul>
+      <div class="intro-row">
+        <p class="intro">
+          {folderIsRepo ? t("remote.connect.intro_repo") : t("remote.connect.intro_not_repo")}
+        </p>
+        <HelpPopover title={t("help.connect_remote.title")} items={helpItems} align="end" />
+      </div>
 
       <Input
         label={t("remote.url.label")}
@@ -167,9 +161,9 @@
         disabled={connecting}
         oninput={(value) => (url = value)}
       />
-      <p class="hint" class:hint-error={urlInvalid} aria-live="polite">
-        {urlInvalid ? t("remote.url.invalid") : t("remote.url.hint")}
-      </p>
+      {#if urlInvalid}
+        <p class="hint hint-error" aria-live="polite">{t("remote.url.invalid")}</p>
+      {/if}
 
       {#if identityRetry}
         <p class="notice" role="status">
@@ -200,6 +194,13 @@
     gap: var(--space-4);
   }
 
+  .intro-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
   .intro {
     margin: 0;
     font-size: var(--text-sm);
@@ -207,7 +208,6 @@
     line-height: 1.55;
   }
 
-  .guarantees,
   .facts {
     list-style: none;
     margin: 0;
@@ -220,7 +220,6 @@
     border-radius: var(--radius-md);
   }
 
-  .guarantees li,
   .fact {
     display: flex;
     align-items: flex-start;
@@ -230,7 +229,6 @@
     line-height: 1.5;
   }
 
-  .guarantees li :global(svg),
   .fact :global(svg) {
     flex-shrink: 0;
     margin-top: 1px;

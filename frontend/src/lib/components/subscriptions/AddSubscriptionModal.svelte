@@ -8,6 +8,7 @@
   import Button from "../Button.svelte";
   import Input from "../Input.svelte";
   import Spinner from "../Spinner.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import { isValidRemoteUrl, repoNameFromUrl } from "../remote/remoteUrl";
   import { reportError } from "../remote/reportError";
 
@@ -27,6 +28,20 @@
   const urlInvalid = $derived(trimmedUrl.length > 0 && !isValidRemoteUrl(trimmedUrl));
   const canSubmit = $derived(trimmedUrl.length > 0 && !urlInvalid && !adding);
   const suggestedName = $derived(urlInvalid ? "" : repoNameFromUrl(trimmedUrl));
+  const helpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.subscriptions.add_readonly_label"),
+      description: t("help.subscriptions.add_readonly_desc"),
+    },
+    {
+      label: t("help.subscriptions.add_url_label"),
+      description: t("help.subscriptions.add_url_desc"),
+    },
+    {
+      label: t("help.subscriptions.add_name_label"),
+      description: t("help.subscriptions.add_name_desc"),
+    },
+  ]);
 
   $effect(() => {
     if (!open) return;
@@ -65,19 +80,20 @@
   onclose={handleClose}
 >
   <form class="add-form" onsubmit={handleSubmit} novalidate>
-    <p class="intro">{t("subscriptions.add.intro")}</p>
-
     <div class="field">
-      <Input
-        label={t("subscriptions.add.url_label")}
-        placeholder={t("remote.url.placeholder")}
-        value={url}
-        disabled={adding}
-        oninput={(value) => (url = value)}
-      />
-      <p class="hint" class:hint-error={urlInvalid} aria-live="polite">
-        {urlInvalid ? t("remote.url.invalid") : t("remote.url.hint")}
-      </p>
+      <div class="field-head">
+        <Input
+          label={t("subscriptions.add.url_label")}
+          placeholder={t("remote.url.placeholder")}
+          value={url}
+          disabled={adding}
+          oninput={(value) => (url = value)}
+        />
+        <HelpPopover title={t("help.subscriptions.add_title")} items={helpItems} align="end" />
+      </div>
+      {#if urlInvalid}
+        <p class="hint hint-error" aria-live="polite">{t("remote.url.invalid")}</p>
+      {/if}
     </div>
 
     <div class="field">
@@ -88,7 +104,6 @@
         disabled={adding}
         oninput={(value) => (name = value)}
       />
-      <p class="hint">{t("subscriptions.add.name_hint")}</p>
     </div>
 
     {#if adding}
@@ -116,17 +131,25 @@
     gap: var(--space-4);
   }
 
-  .intro {
-    margin: 0;
-    font-size: var(--text-sm);
-    color: var(--text-muted);
-    line-height: 1.55;
-  }
-
   .field {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .field-head {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+
+  .field-head :global(.input-group) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .field-head :global(.help-trigger) {
+    margin-bottom: 6px;
   }
 
   .hint {

@@ -16,6 +16,7 @@
   import ThemePicker from "./ThemePicker.svelte";
   import CategorySettings from "./rules/CategorySettings.svelte";
   import ChangelogModal from "./ChangelogModal.svelte";
+  import HelpPopover, { type HelpCase } from "./HelpPopover.svelte";
   import { Star, ScrollText, GraduationCap } from "@lucide/svelte";
   import { api } from "../api";
   import { updateState } from "../stores/updates.svelte";
@@ -88,6 +89,47 @@
   const retentionInvalid = $derived(
     !Number.isInteger(backupRetention) || backupRetention < MIN_BACKUP_RETENTION
   );
+
+  const backgroundHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.settings.auto_apply_label"),
+      description: t("help.settings.auto_apply_desc"),
+    },
+    {
+      label: t("help.settings.close_to_tray_label"),
+      description: t("help.settings.close_to_tray_desc"),
+    },
+    {
+      label: startupSupported
+        ? closeToTray
+          ? t("help.settings.start_tray_label")
+          : t("help.settings.start_window_label")
+        : t("help.settings.start_unavailable_label"),
+      description: startupSupported
+        ? closeToTray
+          ? t("help.settings.start_tray_desc")
+          : t("help.settings.start_window_desc")
+        : t("help.settings.start_unavailable_desc"),
+    },
+  ]);
+
+  const backupsHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.settings.backups_when_label"),
+      description: t("help.settings.backups_when_desc"),
+    },
+    {
+      label: t("help.settings.backups_retention_label"),
+      description: t("help.settings.backups_retention_desc"),
+    },
+  ]);
+
+  const repositoryHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.settings.git_identity_label"),
+      description: t("help.settings.git_identity_desc"),
+    },
+  ]);
 
   let wasOpen = false;
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -397,21 +439,22 @@
 
     <!-- Background -->
     <section class="settings-section">
-      <h3 class="section-heading">{t("settings.section_background")}</h3>
+      <div class="section-heading-row">
+        <h3 class="section-heading">{t("settings.section_background")}</h3>
+        <HelpPopover title={t("help.settings.background_title")} items={backgroundHelpItems} />
+      </div>
 
       <Switch
         label={t("settings.auto_apply_label")}
         checked={autoApplyUpdates}
         onchange={handleAutoApplyChange}
       />
-      <p class="field-hint">{t("settings.auto_apply_hint")}</p>
 
       <Switch
         label={t("settings.close_to_tray_label")}
         checked={closeToTray}
         onchange={handleCloseToTrayChange}
       />
-      <p class="field-hint">{t("settings.close_to_tray_hint")}</p>
 
       <Switch
         label={t("settings.start_with_windows_label")}
@@ -419,20 +462,14 @@
         disabled={!startupSupported}
         onchange={handleStartWithWindowsChange}
       />
-      <p class="field-hint">
-        {startupSupported
-          ? t(
-              closeToTray
-                ? "settings.start_with_windows_hint_tray"
-                : "settings.start_with_windows_hint_window"
-            )
-          : t("settings.start_with_windows_unavailable")}
-      </p>
     </section>
 
     <!-- 3. Backups -->
     <section class="settings-section">
-      <h3 class="section-heading">{t("settings.section_backups")}</h3>
+      <div class="section-heading-row">
+        <h3 class="section-heading">{t("settings.section_backups")}</h3>
+        <HelpPopover title={t("help.settings.backups_title")} items={backupsHelpItems} />
+      </div>
 
       <PathField
         label={t("settings.backup_path_label")}
@@ -452,7 +489,6 @@
         <p class="field-error" role="alert">{t("settings.retention_invalid")}</p>
       {/if}
 
-      <p class="field-hint">{t("backups.section_hint")}</p>
       <div>
         <Button variant="secondary" size="sm" onclick={() => (backupsOpen = true)}>
           {t("backups.open_button")}
@@ -463,7 +499,10 @@
     <!-- 4. Repository -->
     {#if appState.config?.rootPath}
       <section class="settings-section">
-        <h3 class="section-heading">{t("settings.section_repository")}</h3>
+        <div class="section-heading-row">
+          <h3 class="section-heading">{t("settings.section_repository")}</h3>
+          <HelpPopover title={t("help.settings.repository_title")} items={repositoryHelpItems} />
+        </div>
 
         <PathField
           label={t("settings.root_path_label")}
@@ -515,7 +554,6 @@
               saveDebounced();
             }}
           />
-          <p class="field-hint">{t("settings.git_identity_hint")}</p>
 
           <div>
             <Button variant="secondary" size="sm" onclick={() => (exclusionsOpen = true)}>
@@ -693,6 +731,12 @@
     border-top: 1px solid var(--hairline);
   }
 
+  .section-heading-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   .section-heading {
     margin: 0;
     font-size: var(--text-sm);
@@ -733,13 +777,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .field-hint {
-    margin: calc(var(--space-2) * -1) 0 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    line-height: 1.5;
   }
 
   .help-heading {

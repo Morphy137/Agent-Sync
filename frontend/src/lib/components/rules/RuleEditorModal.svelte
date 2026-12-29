@@ -7,6 +7,7 @@
   import { t } from "../../i18n";
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import DestinationStep from "./DestinationStep.svelte";
   import DiscardChangesDialog from "./DiscardChangesDialog.svelte";
   import OptionsStep from "./OptionsStep.svelte";
@@ -69,6 +70,63 @@
   const errors = $derived(errorsForSteps(validateRuleForm(form, hasRoot), attemptedSteps));
   const stepPosition = $derived(stepIndex(step));
   const canSaveHere = $derived(isEdit || step === LAST_STEP);
+  const stepHelp = $derived<Record<RuleStep, { title: string; items: HelpCase[] }>>({
+    source: {
+      title: t("help.rule_editor.source_title"),
+      items: [
+        {
+          label: t("help.rule_editor.source_repo_label"),
+          description: t("help.rule_editor.source_repo_desc"),
+        },
+        {
+          label: t("help.rule_editor.source_local_label"),
+          description: t("help.rule_editor.source_local_desc"),
+        },
+        {
+          label: t("help.rule_editor.source_sub_label"),
+          description: t("help.rule_editor.source_sub_desc"),
+        },
+      ],
+    },
+    destination: {
+      title: t("help.rule_editor.destination_title"),
+      items: [
+        {
+          label: t("help.rule_editor.destination_location_label"),
+          description: t("help.rule_editor.destination_location_desc"),
+        },
+        {
+          label: t("help.rule_editor.destination_overwrite_label"),
+          description: t("help.rule_editor.destination_overwrite_desc"),
+        },
+        {
+          label: t("help.rule_editor.destination_transform_label"),
+          description: t("help.rule_editor.destination_transform_desc"),
+        },
+      ],
+    },
+    options: {
+      title: t("help.rule_editor.direction_title"),
+      items: [
+        {
+          label: t("help.rule_editor.two_way_label"),
+          description: t("help.rule_editor.two_way_desc"),
+        },
+        {
+          label: t("help.rule_editor.one_way_label"),
+          description: t("help.rule_editor.one_way_desc"),
+        },
+        {
+          label: t("help.rule_editor.create_only_label"),
+          description: t("help.rule_editor.create_only_desc"),
+        },
+        {
+          label: t("help.rule_editor.read_only_label"),
+          description: t("help.rule_editor.read_only_desc"),
+        },
+      ],
+    },
+  });
   const categoryOptions = $derived([
     { value: "uncategorized", label: t("rules.categories.uncategorized") },
     ...categories
@@ -377,7 +435,7 @@
                 title: t(`rules.editor.steps.${id}.title`),
               })}
             </h3>
-            <p class="step-hint">{t(`rules.editor.steps.${id}.hint`)}</p>
+            <HelpPopover title={stepHelp[id].title} items={stepHelp[id].items} />
           </header>
 
           {#if id === "source"}
@@ -495,8 +553,8 @@
 
   .step-head {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .step-title {
@@ -510,12 +568,6 @@
     outline: none;
     box-shadow: var(--focus-ring);
     border-radius: var(--radius-xs);
-  }
-
-  .step-hint {
-    margin: 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
   }
 
   .editor-footer {

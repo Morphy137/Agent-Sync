@@ -1,11 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Check, CloudDownload, GitCompareArrows, Monitor, ShieldCheck } from "@lucide/svelte";
+  import { Check, CloudDownload, GitCompareArrows, Monitor } from "@lucide/svelte";
   import type { orchestrator } from "../../../wailsjs/go/models";
   import { t } from "../i18n";
   import { fileNavigation, type Side } from "../diff/types";
   import Modal from "./Modal.svelte";
   import Button from "./Button.svelte";
+  import HelpPopover, { type HelpCase } from "./HelpPopover.svelte";
   import MiddleEllipsis from "./MiddleEllipsis.svelte";
   import DiffModal from "./diff/DiffModal.svelte";
   import DiffPickButton from "./diff/DiffPickButton.svelte";
@@ -43,6 +44,12 @@
   const viewerFiles = $derived(
     fileNavigation(paths, paths.indexOf(viewer.path), (path) => showDiff(path))
   );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.sync_preview.local_label"), description: t("help.sync_preview.local_desc") },
+    { label: t("help.sync_preview.repo_label"), description: t("help.sync_preview.repo_desc") },
+    { label: t("help.sync_preview.merge_label"), description: t("help.sync_preview.merge_desc") },
+    { label: t("help.sync_preview.backup_label"), description: t("help.sync_preview.backup_desc") },
+  ]);
 
   /** Forgets decisions about files that are no longer in conflict. */
   $effect(() => {
@@ -99,6 +106,7 @@
               <GitCompareArrows size={ICON_SIZE} />
             </span>
             <span>{t("remote.sync_preview.conflicts_title")}</span>
+            <HelpPopover title={t("help.sync_preview.title")} items={helpItems} />
           </div>
           <div class="quick-actions">
             <Button size="sm" variant="ghost" onclick={() => setAll(KEEP_REPO)}>
@@ -175,11 +183,6 @@
         </ul>
       </section>
     {/if}
-
-    <div class="notice-bar">
-      <ShieldCheck size={ICON_SIZE} aria-hidden="true" />
-      <span>{t("preview.backups_notice")}</span>
-    </div>
 
     <div class="footer-actions">
       {#if undecided > 0}
@@ -367,14 +370,6 @@
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     color: var(--ink);
-  }
-
-  .notice-bar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
   }
 
   .footer-actions {

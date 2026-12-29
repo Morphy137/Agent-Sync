@@ -70,7 +70,9 @@ describe("AgentSetupModal", () => {
       onclose: vi.fn(),
       onreviewRules,
     });
+    await fireEvent.click(view.getByRole("button", { name: "Show details" }));
     expect(view.getByText(/creates local one-way sync rules/)).toBeDefined();
+    await fireEvent.keyDown(window, { key: "Escape" });
     await fireEvent.click(await waitFor(() => view.getByRole("checkbox", { name: /Codex/ })));
     expect(mockApi.installAgentIntegrations).not.toHaveBeenCalled();
     await fireEvent.click(view.getByRole("button", { name: "Install selected" }));
@@ -138,6 +140,7 @@ describe("AgentSetupModal", () => {
       true
     );
     expect((getByRole("checkbox", { name: /Codex/ }) as HTMLInputElement).checked).toBe(false);
+    await fireEvent.click(getByRole("button", { name: "Show details" }));
     expect(getByText(/Finding a folder does not verify/)).toBeDefined();
   });
 

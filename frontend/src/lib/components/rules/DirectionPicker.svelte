@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "../../i18n";
   import SegmentedControl from "../SegmentedControl.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import { directionExplanation, placeOfSource } from "./ruleSteps";
   import {
     MODES,
@@ -34,22 +35,35 @@
     })
   );
   const title = $derived(where || t("rules.editor.destination_legend", { index: index + 1 }));
+  const helpItems = $derived<HelpCase[]>([
+    {
+      label: t(`rules.mode.${forced ? TRANSFORM_FORCED_MODE : draft.mode}`),
+      description: text,
+    },
+    ...(forced
+      ? [
+          {
+            label: t("help.rule_editor.forced_label"),
+            description: t("help.rule_editor.forced_desc"),
+          },
+        ]
+      : []),
+  ]);
 </script>
 
 <div class="direction">
-  <SegmentedControl
-    label={t("rules.editor.direction_for", { destination: title })}
-    size="sm"
-    options={forced
-      ? [{ value: TRANSFORM_FORCED_MODE, label: t(`rules.mode.${TRANSFORM_FORCED_MODE}`) }]
-      : modeOptions}
-    value={forced ? TRANSFORM_FORCED_MODE : draft.mode}
-    onchange={(mode) => onchange(mode as DestinationMode)}
-  />
-  {#if forced}
-    <p class="note">{t("rules.editor.mode_forced")}</p>
-  {/if}
-  <p class="explain" aria-live="polite">{text}</p>
+  <div class="direction-row">
+    <SegmentedControl
+      label={t("rules.editor.direction_for", { destination: title })}
+      size="sm"
+      options={forced
+        ? [{ value: TRANSFORM_FORCED_MODE, label: t(`rules.mode.${TRANSFORM_FORCED_MODE}`) }]
+        : modeOptions}
+      value={forced ? TRANSFORM_FORCED_MODE : draft.mode}
+      onchange={(mode) => onchange(mode as DestinationMode)}
+    />
+    <HelpPopover title={t("help.rule_editor.direction_title")} items={helpItems} align="end" />
+  </div>
 </div>
 
 <style>
@@ -59,11 +73,13 @@
     gap: var(--space-2);
   }
 
-  .note,
-  .explain {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: 1.5;
-    color: var(--text-muted);
+  .direction-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+
+  .direction-row :global(.help-trigger) {
+    margin-bottom: 4px;
   }
 </style>

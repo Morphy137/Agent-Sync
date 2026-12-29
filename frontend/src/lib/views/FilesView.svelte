@@ -26,6 +26,7 @@
   import MarkdownPreview from "../components/MarkdownPreview.svelte";
   import Spinner from "../components/Spinner.svelte";
   import ViewHeader from "../components/ViewHeader.svelte";
+  import type { HelpCase } from "../components/HelpPopover.svelte";
 
   const NEWLINE = "\n";
 
@@ -58,6 +59,12 @@
   const rootName = $derived(roots.find((root) => root.id === rootId)?.name ?? rootId);
   const preview = $derived(isMarkdown && !editing);
   const matches = $derived(findMatches(content, findQuery));
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.files.repo_label"), description: t("help.files.repo_desc") },
+    { label: t("help.files.subscription_label"), description: t("help.files.subscription_desc") },
+    { label: t("help.files.local_label"), description: t("help.files.local_desc") },
+    { label: t("help.files.shortcuts_label"), description: t("help.files.shortcuts_desc") },
+  ]);
   const findStatus = $derived(
     !findQuery
       ? ""
@@ -337,7 +344,7 @@
 
 <section class="view">
   <div class="files-header">
-    <ViewHeader title={t("files.title")} intro={t("files.intro")} />
+    <ViewHeader title={t("files.title")} helpTitle={t("help.files.title")} {helpItems} />
   </div>
   {#if loading}<Spinner size="sm" />{:else}
     <div class="workspace">

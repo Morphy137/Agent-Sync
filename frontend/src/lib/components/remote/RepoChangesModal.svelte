@@ -1,11 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import {
-    Cloud,
     CloudDownload,
-    GitBranch,
     GitCompareArrows,
-    Monitor,
     RotateCcw,
     TriangleAlert,
     Upload,
@@ -16,6 +13,7 @@
   import { appState } from "../../stores/appState.svelte";
   import Modal from "../Modal.svelte";
   import Button from "../Button.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import DiffModal from "../diff/DiffModal.svelte";
   import { reportError } from "./reportError";
   import { diffModeTitle } from "./repoChanges";
@@ -30,7 +28,6 @@
 
   const GROUP_ICON_SIZE = 15;
   const ACTION_ICON_SIZE = 14;
-  const LEGEND_ICON_SIZE = 13;
   const REPO_ROOT_ID = "repo";
   const PLAN_CHANGED = "plan_changed";
 
@@ -55,6 +52,13 @@
       localChanges.length === 0 &&
       outsideChanges.length === 0
   );
+  const helpItems = $derived<HelpCase[]>([
+    { label: t("help.repo_changes.sources_label"), description: t("help.repo_changes.sources_desc") },
+    { label: t("help.repo_changes.incoming_label"), description: t("help.repo_changes.incoming_desc") },
+    { label: t("help.repo_changes.local_label"), description: t("help.repo_changes.local_desc") },
+    { label: t("help.repo_changes.conflicts_label"), description: t("help.repo_changes.conflicts_desc") },
+    { label: t("help.repo_changes.outside_label"), description: t("help.repo_changes.outside_desc") },
+  ]);
 
   $effect(() => {
     if (!open) return;
@@ -204,22 +208,9 @@
 
 <Modal open={open && !viewer.open} title={t("remote.changes.title")} {onclose}>
   <div class="review">
-    <div class="legend" aria-label={t("remote.changes.legend_title")}>
-      <div class="legend-item" title={t("remote.changes.legend_local")}>
-        <Monitor size={LEGEND_ICON_SIZE} aria-hidden="true" />
-        <span class="legend-name">{t("diff.roles.this_pc")}</span>
-        <span class="legend-desc">{t("remote.changes.legend_local")}</span>
-      </div>
-      <div class="legend-item" title={t("remote.changes.legend_repository")}>
-        <GitBranch size={LEGEND_ICON_SIZE} aria-hidden="true" />
-        <span class="legend-name">{t("diff.roles.repository")}</span>
-        <span class="legend-desc">{t("remote.changes.legend_repository")}</span>
-      </div>
-      <div class="legend-item" title={t("remote.changes.legend_remote")}>
-        <Cloud size={LEGEND_ICON_SIZE} aria-hidden="true" />
-        <span class="legend-name">{t("diff.roles.server")}</span>
-        <span class="legend-desc">{t("remote.changes.legend_remote")}</span>
-      </div>
+    <div class="review-bar">
+      <span class="review-label">{t("remote.changes.legend_title")}</span>
+      <HelpPopover title={t("help.repo_changes.title")} items={helpItems} />
     </div>
 
     {#if isEmpty}
@@ -246,7 +237,6 @@
           <h3 id="review-conflicts" class="group-title">{t("remote.changes.conflicts_title")}</h3>
           <span class="group-dir tone-danger">{t("remote.changes.dir_conflict")}</span>
         </header>
-        <p class="group-hint">{t("remote.changes.conflicts_hint")}</p>
         <ul class="file-list">
           {#each conflicts as conflict (conflict.path)}
             {@const path = conflict.path}
@@ -285,7 +275,6 @@
           <h3 id="review-local" class="group-title">{t("remote.changes.local_title")}</h3>
           <span class="group-dir tone-up">{t("remote.changes.dir_local")}</span>
         </header>
-        <p class="group-hint">{t("remote.changes.local_hint")}</p>
         <ul class="file-list">
           {#each localChanges as path (path)}
             {@render fileRow(path, "working", true)}
@@ -301,7 +290,6 @@
           <h3 id="review-outside" class="group-title">{t("remote.changes.outside_title")}</h3>
           <span class="group-dir tone-muted">{t("remote.changes.dir_outside")}</span>
         </header>
-        <p class="group-hint">{t("remote.changes.outside_hint")}</p>
         <ul class="file-list">
           {#each outsideChanges as path (path)}
             {@render fileRow(path, "working", true)}
@@ -343,39 +331,17 @@
     gap: var(--space-5);
   }
 
-  .legend {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: var(--space-2) var(--space-4);
-    padding-bottom: var(--space-3);
+  .review-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding-bottom: var(--space-2);
     border-bottom: 1px solid var(--hairline);
   }
 
-  .legend-item {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto;
-    align-items: center;
-    column-gap: var(--space-2);
-    row-gap: 1px;
+  .review-label {
     font-size: var(--text-xs);
-    color: var(--text-muted);
-  }
-
-  .legend-item :global(svg) {
-    grid-row: 1 / 3;
-    align-self: start;
-    margin-top: 2px;
-    color: var(--text-muted);
-  }
-
-  .legend-name {
-    font-weight: var(--weight-semibold);
-    color: var(--ink);
-  }
-
-  .legend-desc {
-    line-height: 1.4;
+    font-weight: var(--weight-medium);
     color: var(--text-muted);
   }
 

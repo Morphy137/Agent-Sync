@@ -3,6 +3,7 @@
   import type { rules } from "../../../../wailsjs/go/models";
   import { t } from "../../i18n";
   import Select from "../Select.svelte";
+  import HelpPopover, { type HelpCase } from "../HelpPopover.svelte";
   import SourcePicker from "./SourcePicker.svelte";
   import { KINDS, isFolderKind } from "./ruleUi";
 
@@ -41,7 +42,12 @@
       : t("rules.editor.not_detected")
   );
   const excludeId = `rule-exclude-${Math.random().toString(36).slice(2, 8)}`;
-  const excludeHintId = `${excludeId}-hint`;
+  const excludeHelpItems = $derived<HelpCase[]>([
+    {
+      label: t("help.rule_editor.exclude_label"),
+      description: t("help.rule_editor.exclude_desc"),
+    },
+  ]);
 </script>
 
 <div class="source-step">
@@ -81,16 +87,17 @@
 
   {#if sourceIsDir || isFolderKind(kind)}
     <div class="exclude-field">
-      <label class="field-label" for={excludeId}>{t("rules.editor.exclude_label")}</label>
+      <div class="label-row">
+        <label class="field-label" for={excludeId}>{t("rules.editor.exclude_label")}</label>
+        <HelpPopover items={excludeHelpItems} />
+      </div>
       <textarea
         id={excludeId}
         class="exclude"
         rows="3"
-        aria-describedby={excludeHintId}
         placeholder={t("rules.editor.exclude_placeholder")}
         value={excludeText}
         oninput={(e) => onexclude((e.target as HTMLTextAreaElement).value)}></textarea>
-      <p id={excludeHintId} class="hint">{t("rules.editor.exclude_hint")}</p>
     </div>
   {/if}
 </div>
@@ -133,15 +140,15 @@
     gap: var(--space-2);
   }
 
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   .field-label {
     font-size: var(--text-xs);
     font-weight: var(--weight-medium);
-    color: var(--text-muted);
-  }
-
-  .hint {
-    margin: 0;
-    font-size: var(--text-xs);
     color: var(--text-muted);
   }
 

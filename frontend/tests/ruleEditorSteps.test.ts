@@ -176,14 +176,23 @@ describe("rule editor steps", () => {
   it("explains each direction in plain words with the uniform place names", async () => {
     const view = await renderEdit();
     await press(view, "Options");
+    const openDirectionHelp = async () => {
+      const btn = document.querySelector<HTMLButtonElement>(".direction-row .help-trigger")!;
+      await fireEvent.click(btn);
+    };
+    await openDirectionHelp();
     expect(
       view.getByText(
         /Edits made in the destination \(This PC\) are copied back to the source \(Repository\)/
       )
     ).toBeDefined();
+    await fireEvent.keyDown(window, { key: "Escape" });
     await fireEvent.click(view.getByRole("radio", { name: "One-way" }));
+    await openDirectionHelp();
     expect(view.getByText(/The source \(Repository\) always wins/)).toBeDefined();
+    await fireEvent.keyDown(window, { key: "Escape" });
     await fireEvent.click(view.getByRole("radio", { name: "Create only" }));
+    await openDirectionHelp();
     expect(view.getByText(/written once, only if the file does not exist yet/)).toBeDefined();
     expect(view.getByText(/Copies AGENTS\.md from Repository to 1 destination:/)).toBeDefined();
   });
@@ -194,6 +203,8 @@ describe("rule editor steps", () => {
       source: { origin: "subscription", subscription: "s_1", path: "AGENTS.md" },
     });
     await press(view, "Options");
+    const btn = document.querySelector<HTMLButtonElement>(".direction-row .help-trigger")!;
+    await fireEvent.click(btn);
     expect(view.getByText(/The source \(Server\) is read-only, so it always wins/)).toBeDefined();
   });
 
